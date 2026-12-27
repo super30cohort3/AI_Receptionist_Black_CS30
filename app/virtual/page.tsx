@@ -1,10 +1,12 @@
 "use client";
 import { useState } from "react";
 import CallLogs from "./CallLogs";
+import ChangeHistory, { type Change } from "./ChangeHistory";
+
 const sampleRequests = [
-  { id: 1, patient: "Priya Sharma", phone: "90000 00001", doctor: "Dr. Rao", service: "Dental check-up", time: "28 Dec, 5:00 PM", type: "new", status: "pending" },
-  { id: 2, patient: "Arjun Mehta", phone: "90000 00002", doctor: "Dr. Nair", service: "Skin consultation", time: "29 Dec, 11:30 AM", type: "reschedule", status: "pending" },
-  { id: 3, patient: "Sara Khan", phone: "90000 00003", doctor: "Dr. Rao", service: "Eye test", time: "30 Dec, 4:00 PM", type: "cancel", status: "pending" },
+  { id: 1, patient: "Priya Sharma", phone: "90000 00001", doctor: "Dr. Rao", service: "Dental check-up", time: "28 Dec, 5:00 PM", type: "new", change: "New booking: 28 Dec, 5:00 PM", status: "pending" },
+  { id: 2, patient: "Arjun Mehta", phone: "90000 00002", doctor: "Dr. Nair", service: "Skin consultation", time: "29 Dec, 11:30 AM", type: "reschedule", change: "28 Dec, 10:00 AM → 29 Dec, 11:30 AM", status: "pending" },
+  { id: 3, patient: "Sara Khan", phone: "90000 00003", doctor: "Dr. Rao", service: "Eye test", time: "30 Dec, 4:00 PM", type: "cancel", change: "Booking on 30 Dec, 4:00 PM cancelled", status: "pending" },
 ];
 
 // Pretend login: change the role with the dropdown until real login is ready.
@@ -14,6 +16,7 @@ const loggedInDoctor = "Dr. Rao";
 export default function VirtualPage() {
   const [role, setRole] = useState("owner");
   const [requests, setRequests] = useState(sampleRequests);
+  const [changes, setChanges] = useState<Change[]>([]);
 
   function canReview(doctor: string) {
     if (role === "owner" || role === "admin") return true;
@@ -22,6 +25,12 @@ export default function VirtualPage() {
 
   function review(id: number, status: string) {
     setRequests(requests.map((r) => (r.id === id ? { ...r, status } : r)));
+
+    const request = requests.find((r) => r.id === id);
+    if (!request) return;
+    const by = role === "doctor" ? loggedInDoctor : role;
+    const when = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    setChanges([{ id, patient: request.patient, decision: status, change: request.change, by, when }, ...changes]);
   }
 
   const pending = requests.filter((r) => r.status === "pending");
@@ -61,7 +70,9 @@ export default function VirtualPage() {
       {reviewed.map((r) => (
         <p key={r.id} className="mt-3">{r.patient}, {r.type}: <b>{r.status}</b></p>
       ))}
-    {role !== "doctor" && <CallLogs />}
+
+      {(role === "owner" || role === "admin") && <ChangeHistory changes={changes} />}
+      {role !== "doctor" && <CallLogs />}
     </main>
   );
 }
