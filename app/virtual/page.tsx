@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-
+import CallLogs from "./CallLogs";
 const sampleRequests = [
   { id: 1, patient: "Priya Sharma", phone: "90000 00001", doctor: "Dr. Rao", service: "Dental check-up", time: "28 Dec, 5:00 PM", type: "new", status: "pending" },
   { id: 2, patient: "Arjun Mehta", phone: "90000 00002", doctor: "Dr. Nair", service: "Skin consultation", time: "29 Dec, 11:30 AM", type: "reschedule", status: "pending" },
@@ -61,6 +61,7 @@ export default function VirtualPage() {
       {reviewed.map((r) => (
         <p key={r.id} className="mt-3">{r.patient}, {r.type}: <b>{r.status}</b></p>
       ))}
+    {role !== "doctor" && <CallLogs />}
     </main>
   );
 }
