@@ -4,6 +4,13 @@
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `NIXI_API_KEY`, `OTP_HMAC_SECRET`.
 The last two are random strings of 32 or more characters. None may be exposed to a browser.
 
+The login pages also need `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the same URL and
+anon key). These two are public by design: RLS decides what each signed-in person can read.
+
+## Joining a clinic
+New organisation: `/join` creates the login and calls `create_clinic`. Staff: an owner or admin makes a
+one-time code on `/team` (`create_staff_invite`), and the person uses it on `/login` (`accept_staff_invite`).
+
 ## Nixi routes (`Authorization: Bearer <NIXI_API_KEY>`, POST)
 | Route | Body |
 |---|---|

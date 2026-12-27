@@ -22,7 +22,7 @@ export default function Home() {
     <nav className="sticky top-0 z-20 flex items-center justify-between bg-cream/90 px-5 py-3 backdrop-blur">
       <a href="#top"><Logo /></a>
       <div className="hidden gap-6 font-semibold md:flex"><a href="#features">Features</a><a href="#nixi">Nixi</a><a href="#demo">Demo</a><a href="#how">How it works</a></div>
-      <a href="/join" className="btn !px-4 !py-2">JOIN HERE ♥</a>
+      <div className="flex items-center gap-4"><a href="/login" className="font-bold text-deep">Staff login</a><a href="/join" className="btn !px-4 !py-2">JOIN HERE ♥</a></div>
     </nav>
 
     <section id="top" className="mx-auto grid min-h-[90svh] max-w-6xl items-center gap-6 px-5 py-8 md:grid-cols-2">
