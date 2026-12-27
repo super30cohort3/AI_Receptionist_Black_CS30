@@ -2,17 +2,28 @@
 import { FormEvent, useState } from "react";
 import NixiAvatar from "./NixiAvatar";
 import { sections, services } from "@/lib.fields";
+import { createClinic, myClinics, openAccount } from "@/lib.supabase-browser";
 
 export default function Register() {
   const [state, set] = useState<"idle"|"busy"|"done">("idle");
   const [error, setError] = useState("");
+  const [signedIn, setSignedIn] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setError("");
     const data = new FormData(e.currentTarget);
     const chosen = data.getAll("services");
     if (!chosen.length) return setError("Please choose at least one service.");
+    const text = (name: string) => String(data.get(name) ?? "").trim();
+    const password = String(data.get("password"));
+    data.delete("password"); // The password goes only to Supabase Auth.
     set("busy");
     try {
+      const clinic = text("business_name"), city = text("city"), phone = text("mobile");
+      const ready = await openAccount(text("email"), password,
+        { full_name: text("full_name"), clinic_name: clinic, clinic_city: city, clinic_phone: phone });
+      // Skipped when an earlier try already created it.
+      if (ready && !(await myClinics()).some((c) => c.name === clinic)) await createClinic(clinic, city, phone);
+      setSignedIn(ready);
       const r = await fetch("/api/register", { method: "POST", body: JSON.stringify({ ...Object.fromEntries(data), services: chosen.join(", ") }) });
       if (!r.ok) throw new Error((await r.json()).error);
       set("done"); window.scrollTo(0, 0);
@@ -20,7 +31,10 @@ export default function Register() {
   }
   if (state === "done") return <div role="status" className="card p-8 text-center">
     <div className="mx-auto h-52 w-52"><NixiAvatar mood="happy" /></div>
-    <p className="mt-4 text-xl font-bold text-deep">Welcome to NIVARA! Nixi is excited to help your business grow.</p></div>;
+    <p className="mt-4 text-xl font-bold text-deep">Welcome to NIVARA! Nixi is excited to help your business grow.</p>
+    {signedIn
+      ? <a href="/virtual" className="btn mt-6 inline-block">Open my clinic</a>
+      : <p className="mt-4">Check your email to confirm your address, then <a href="/login" className="font-bold text-deep underline">sign in</a> to finish.</p>}</div>;
   return <form onSubmit={submit} className="grid gap-6">
     {sections.map(([title, fields]) => <fieldset key={title} className="card p-6">
       <h2 className="mb-4 text-xl font-bold text-deep">{title}</h2>
@@ -32,6 +46,11 @@ export default function Register() {
               title={x.name === "mobile" ? "10-digit Indian mobile number" : x.name === "pin" ? "6-digit PIN code" : undefined} />}
       </label>)}</div>
     </fieldset>)}
+    <fieldset className="card p-6"><h2 className="mb-4 text-xl font-bold text-deep">Your login</h2>
+      <label className="text-sm font-semibold">Choose a password *
+        <input className="field" name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
+      <p className="mt-2 text-sm">You will sign in with the email above and this password. You become the clinic&apos;s owner.</p>
+    </fieldset>
     <fieldset className="card p-6"><h2 className="mb-4 text-xl font-bold text-deep">Services needed *</h2>
       <div className="grid gap-2 md:grid-cols-2">{services.map(s => <label key={s} className="flex gap-2"><input type="checkbox" name="services" value={s} className="accent-deep" />{s}</label>)}</div>
       <label className="mt-4 block text-sm font-semibold">Anything else we should know?<textarea className="field" name="notes" rows={4} maxLength={1000} /></label>
