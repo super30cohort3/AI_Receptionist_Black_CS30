@@ -1,4 +1,5 @@
-// Server-only logic for signed-in clinic staff. Never import from a client component.
+﻿// Server-only logic for signed-in clinic staff. Never import from a client component.
+import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { confirmCheck, invalid, reply, startCheck, str, UUID, type Deps } from "@/lib.nixi-api";
 
@@ -46,12 +47,13 @@ function asUser(token: string) {
 
 const failed = (error: { code?: string; message: string }) => {
   if (error.code?.startsWith("PGRST3")) return signIn();
+  if (error.code === "23505") return reply(409, { error: "This user is already a member or the invitation already exists." });
   if (error.code === "42501") return reply(403, { error: "You cannot do this for this clinic." });
   if (error.code === "23P01") return reply(409, { error: "That time is already booked." });
   if (error.code === "P0001")
     return reply(
       error.message === "Authentication required" ||
-      error.message.startsWith("Only ")
+      (error.message.startsWith("Only ") || error.message.startsWith("Not authorized"))
         ? 403
         : 422,
       { error: error.message }
@@ -194,4 +196,128 @@ export async function listPending(req: Request) {
   });
 
   return reply(200, { requests: enrichedRequests });
+}
+
+
+// ------------------------------------------------------------
+// Clinic staff invitations and role management
+// ------------------------------------------------------------
+
+const invitationCode = () => randomBytes(32).toString("hex");
+const invitationHash = (code: string) =>
+  createHash("sha256").update(code, "utf8").digest("hex");
+
+async function signedInClient(req: Request) {
+  const token = bearer(req);
+  if (!token) return { response: signIn() };
+
+  const db = asUser(token);
+  if (!db) return { response: unavailable() };
+
+  const { data, error } = await db.auth.getUser(token);
+  if (error || !data.user) return { response: signIn() };
+
+  return { db, user: data.user };
+}
+
+export async function createClinicInvitation(req: Request) {
+  const auth = await signedInClient(req);
+  if (auth.response) return auth.response;
+
+  const body = await req.json().catch(() => null);
+  const clinicId = str(body?.clinicId);
+  const email = str(body?.email).toLowerCase();
+  const role = str(body?.role);
+
+  if (!UUID.test(clinicId) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !["admin", "doctor", "receptionist"].includes(role)) {
+    return invalid();
+  }
+
+  const code = invitationCode();
+  const { data, error } = await auth.db.rpc("create_clinic_invitation", {
+    p_clinic_id: clinicId,
+    p_email: email,
+    p_role: role,
+    p_token_hash: invitationHash(code),
+  });
+
+  if (error) return failed(error);
+
+  return reply(201, {
+    invitationId: data,
+    email,
+    role,
+    code,
+    expiresInHours: 24,
+  });
+}
+
+export async function listClinicInvitations(req: Request) {
+  const auth = await signedInClient(req);
+  if (auth.response) return auth.response;
+
+  const clinicId = new URL(req.url).searchParams.get("clinicId") ?? "";
+  if (!UUID.test(clinicId)) return invalid();
+
+  const { data, error } = await auth.db.rpc("list_clinic_invitations", {
+    p_clinic_id: clinicId,
+  });
+
+  return error ? failed(error) : reply(200, { invitations: data ?? [] });
+}
+
+export async function revokeClinicInvitation(req: Request) {
+  const auth = await signedInClient(req);
+  if (auth.response) return auth.response;
+
+  const body = await req.json().catch(() => null);
+  const invitationId = str(body?.invitationId);
+  if (!UUID.test(invitationId)) return invalid();
+
+  const { error } = await auth.db.rpc("revoke_clinic_invitation", {
+    p_invitation_id: invitationId,
+  });
+
+  return error ? failed(error) : reply(200, { revoked: true });
+}
+
+export async function acceptClinicInvitation(req: Request) {
+  const auth = await signedInClient(req);
+  if (auth.response) return auth.response;
+
+  const body = await req.json().catch(() => null);
+  const code = str(body?.code);
+
+  if (!/^[a-f0-9]{64}$/i.test(code)) return invalid();
+
+  const { data, error } = await auth.db.rpc("accept_clinic_invitation", {
+    p_token_hash: invitationHash(code),
+  });
+
+  return error ? failed(error) : reply(200, { membershipId: data, accepted: true });
+}
+
+export async function changeClinicMemberRole(req: Request) {
+  const auth = await signedInClient(req);
+  if (auth.response) return auth.response;
+
+  const body = await req.json().catch(() => null);
+  const clinicId = str(body?.clinicId);
+  const userId = str(body?.userId);
+  const role = str(body?.role);
+
+  if (!UUID.test(clinicId) || !UUID.test(userId) ||
+      !["admin", "doctor", "receptionist"].includes(role)) {
+    return invalid();
+  }
+
+  const { data, error } = await auth.db.rpc("change_clinic_member_role", {
+    p_clinic_id: clinicId,
+    p_user_id: userId,
+    p_role: role,
+  });
+
+  return error ? failed(error) : reply(200, { membershipId: data, role });
 }

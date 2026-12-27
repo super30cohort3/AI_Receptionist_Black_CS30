@@ -112,3 +112,79 @@ Never expose the Supabase service role key or OTP HMAC secret in client-side cod
 ## 7. Nixi assets
 
 Nixi's images are stored in `public/`. Replace them with high-resolution originals while keeping the same file names.
+## Clinic Staff Invitations and Role Management
+
+All endpoints require a signed-in NIVARA user and a Bearer access token.
+
+### Create a staff invitation
+
+`POST /api/clinic-invitations`
+
+Request body:
+```json
+{
+  "clinicId": "CLINIC_UUID",
+  "email": "staff@example.com",
+  "role": "doctor"
+}
+```
+
+Returns a single-use invitation code that is valid for 24 hours. Share this code manually with the invited staff member. The invited person must already have a confirmed NIVARA account and sign in using the invited email address.
+
+Supported roles: `admin`, `doctor`, `receptionist`.
+
+Only clinic owners can invite admins. Owners and admins can invite doctors and receptionists.
+
+### List clinic invitations
+
+`GET /api/clinic-invitations?clinicId=CLINIC_UUID`
+
+Lists invitation details for authorized clinic owners and admins. Invitation codes and token hashes are not returned.
+
+### Revoke an invitation
+
+`DELETE /api/clinic-invitations`
+
+Request body:
+```json
+{
+  "invitationId": "INVITATION_UUID"
+}
+```
+
+Revokes a pending invitation.
+
+### Accept an invitation
+
+`POST /api/clinic-invitations/accept`
+
+Request body:
+```json
+{
+  "code": "INVITATION_CODE"
+}
+```
+
+The signed-in account's email must match the invitation email. Successful acceptance creates the clinic membership. Codes cannot be reused.
+
+### Change a clinic member's role
+
+`PATCH /api/clinic-members/role`
+
+Request body:
+```json
+{
+  "clinicId": "CLINIC_UUID",
+  "userId": "USER_UUID",
+  "role": "receptionist"
+}
+```
+
+Only clinic owners and authorized admins can change staff roles. Admins cannot appoint or manage other admins. Clinic owner membership cannot be changed through this endpoint.
+
+### Security notes
+
+- Invitation codes are generated securely; only their SHA-256 hashes are stored.
+- Invitations are clinic-specific, single-use, and expire after 24 hours.
+- Database functions enforce authorization and membership rules.
+- Direct client writes to invitation records are not permitted.
