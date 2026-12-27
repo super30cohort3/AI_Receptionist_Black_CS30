@@ -40,6 +40,7 @@ export default function StaffPage({ children }: { children: (clinic: Clinic) => 
             </select>
           ) : <span>{clinic.name}</span>}
           <span className="rounded-full bg-blush px-3 py-1 text-deep">{clinic.role}</span>
+          <a href="/bookings" className="text-deep">Bookings</a>
           <a href="/virtual" className="text-deep">Requests</a>
           {manager && <a href="/team" className="text-deep">Team</a>}
           <button className="text-deep underline" onClick={signOut}>Sign out</button>
