@@ -67,12 +67,15 @@ must(await owner.client.rpc("add_clinic_member", { p_clinic_id: clinic, p_user_i
 must(await owner.client.rpc("add_clinic_member", { p_clinic_id: clinic, p_user_id: doc.id, p_role: "doctor" }));
 const doctor = must(await owner.client.from("doctors")
   .insert({ clinic_id: clinic, user_id: doc.id, name: "D" }).select("id").single()).id;
+const service = must(await owner.client.from("services")
+  .insert({ clinic_id: clinic, name: "General Consultation", duration_minutes: 60 })
+  .select("id").single()).id;
 must(await owner.client.from("doctor_availability").insert(
   [0, 1, 2, 3, 4, 5, 6].map(weekday => ({ clinic_id: clinic, doctor_id: doctor, weekday, starts_at: "09:00", ends_at: "17:00" }))));
 
 const day = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
 const body = { clinicId: clinic, type: "new", patientName: "Asha", patientPhone: "9876543210",
-  doctorId: doctor, proposedStart: `${day}T10:00:00+05:30` };
+  doctorId: doctor, serviceId: service, proposedStart: `${day}T10:00:00+05:30` };
 const post = async (token, payload = body) => {
   const r = await fetch(`${APP_URL}/api/appointment-requests`, { method: "POST", body: JSON.stringify(payload),
     headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) } });
@@ -184,7 +187,14 @@ r = await staff("", rec.token, { ...body, patientName: "Ravi", patientPhone: "+9
 check("staff create accepts a formatted number", r.status === 201, JSON.stringify(r));
 const staffReq = r.requestId;
 r = await staff(`?clinicId=${clinic}`, rec.token, null, "GET");
-check("receptionist lists pending requests", r.status === 200 && r.requests.some(x => x.id === staffReq), JSON.stringify(r));
+const listedRequest = r.requests?.find(x => x.id === staffReq);
+check(
+  "receptionist lists pending requests with doctor and service names",
+  r.status === 200 &&
+    listedRequest?.doctor_name === "D" &&
+    listedRequest?.service_name === "General Consultation",
+  JSON.stringify(r)
+);
 r = await staff(`?clinicId=${clinic}`, out.token, null, "GET");
 check("outsider sees none", r.status === 200 && r.requests.length === 0, JSON.stringify(r));
 r = await staff(`?clinicId=${clinic}`, null, null, "GET"); check("list needs a login", r.status === 401, r.status);
