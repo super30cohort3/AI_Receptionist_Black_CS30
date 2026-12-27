@@ -14,7 +14,8 @@ function setup(result = { data: id, error: null }, extra = {}) {
   return { deps, calls, sent, tasks };
 }
 const start = { clinicId: id, patientName: "Asha", patientPhone: "+91 98765 43210", appointmentDate: "2027-01-04", action: "cancel" };
-const booking = { clinicId: id, doctorId: id, patientName: "Asha", patientPhone: "+91 98765-43210", proposedStart: "2027-01-04T10:00:00+05:30" };
+const booking = { clinicId: id, doctorId: id, patientName: "Asha", patientPhone: "+91 98765-43210", proposedStart: "2027-01-04T10:00:00+05:30",
+  patientEmail: "asha@example.com" };
 
 test("every route refuses a wrong key without touching the database", async () => {
   for (const route of [newRequest, startIdentity, confirmIdentity, verifiedRequest]) {
@@ -70,8 +71,16 @@ test("new request normalises the phone and stays pending", async () => {
   const res = await newRequest(post(booking), s.deps);
   assert.equal(res.status, 201);
   assert.equal((await res.json()).status, "pending");
-  assert.equal(s.calls[0].name, "create_new_request");
+  assert.equal(s.calls[0].name, "create_new_request_with_email");
   assert.equal(s.calls[0].args.p_patient_phone, "9876543210");
+  assert.equal(s.calls[0].args.p_patient_email, "asha@example.com");
+});
+test("a missing, broken or overlong patient email is refused before the database", async () => {
+  for (const patientEmail of [undefined, "", "asha", "a@b", "a@b.com,c@d.com", "x".repeat(250) + "@example.com"]) {
+    const s = setup();
+    assert.equal((await newRequest(post({ ...booking, patientEmail }), s.deps)).status, 400);
+    assert.equal(s.calls.length, 0);
+  }
 });
 test("database refusals map to safe statuses", async () => {
   for (const [code, message, status] of [["P0001", "Too many open requests for this number", 429],

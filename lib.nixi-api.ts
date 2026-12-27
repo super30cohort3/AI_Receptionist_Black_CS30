@@ -30,6 +30,8 @@ export const hashCode = (secret: string, challengeId: string, code: string) =>
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// The same rule the database enforces.
+const EMAIL = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
 
 export const reply = (status: number, body: object) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -77,11 +79,14 @@ export async function newRequest(req: Request, deps: Deps) {
   const { db, body } = input;
   const clinicId = str(body.clinicId), doctorId = str(body.doctorId), serviceId = str(body.serviceId);
   const name = str(body.patientName), phone = phoneNumber(body.patientPhone), start = str(body.proposedStart);
+  // Not cut to length: a shortened address could belong to someone else.
+  const email = typeof body.patientEmail === "string" ? body.patientEmail.trim().toLowerCase() : "";
   if (!UUID.test(clinicId) || !UUID.test(doctorId) || (serviceId && !UUID.test(serviceId))
-      || !name || !phone || !ISO.test(start)) return invalid();
-  const { data, error } = await db.rpc("create_new_request", {
+      || !name || !phone || !ISO.test(start) || email.length > 254 || !EMAIL.test(email)) return invalid();
+  const { data, error } = await db.rpc("create_new_request_with_email", {
     p_clinic_id: clinicId, p_patient_name: name, p_patient_phone: phone,
     p_doctor_id: doctorId, p_proposed_start: start, p_service_id: serviceId || null,
+    p_patient_email: email,
   });
   return error ? failure(error) : reply(201, { requestId: data, status: "pending" });
 }

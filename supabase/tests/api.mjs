@@ -102,7 +102,7 @@ const nixi = async (path, payload, key = NIXI_API_KEY) => {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` } });
   return { ...(await res.json()), status: res.status };
 };
-const booking = { clinicId: clinic, doctorId: doctor, patientName: "Meena", patientPhone: "+91 98765 00011",
+const booking = { clinicId: clinic, doctorId: doctor, patientName: "Meena", patientPhone: "+91 98765 00011", patientEmail: "meena@example.com",
   proposedStart: `${day}T14:00:00+05:30` };
 r = await nixi("requests", booking, "x".repeat(64)); check("Nixi: wrong key is 401", r.status === 401, r.status);
 r = await nixi("requests", booking, owner.token); check("Nixi: a user login is not a Nixi key", r.status === 401, r.status);
