@@ -40,7 +40,7 @@ export default function Home() {
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <a href="/join" className="btn !px-7 !py-3.5">JOIN HERE ♥</a>
-          <a href="/nixi" className="rounded-full border-2 border-rose px-7 py-3.5 font-bold text-deep">Meet Nixi</a>
+          <a href="/nixi" className="rounded-full border-2 border-rose px-7 py-3.5 font-bold text-deep">Book appointments</a>
         </div>
         <p className="mt-5 text-sm font-bold tracking-[-0.02em] text-rose">Care. Anytime.</p>
       </motion.div>

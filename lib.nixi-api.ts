@@ -36,7 +36,7 @@ const EMAIL = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
 export const reply = (status: number, body: object) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 export const invalid = () => reply(400, { error: "Please check the request details." });
-const unavailable = () => reply(503, { error: "Booking is not set up yet." });
+export const unavailable = () => reply(503, { error: "Booking is not set up yet." });
 
 export const str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 200) : "");
 // Indian numbers are stored as 10 digits, so one person cannot appear under two formats.
@@ -75,8 +75,11 @@ export function failure(error: { code?: string; message: string }) {
 
 export async function newRequest(req: Request, deps: Deps) {
   const input = await open(req, deps);
-  if (input instanceof Response) return input;
-  const { db, body } = input;
+  return input instanceof Response ? input : createRequest(input.db, input.body);
+}
+
+// Shared by the keyed route and the website chat; callers must authorise or rate-limit first.
+export async function createRequest(db: SupabaseClient, body: Record<string, unknown>) {
   const clinicId = str(body.clinicId), doctorId = str(body.doctorId), serviceId = str(body.serviceId);
   const name = str(body.patientName), phone = phoneNumber(body.patientPhone), start = str(body.proposedStart);
   // Not cut to length: a shortened address could belong to someone else.

@@ -179,7 +179,7 @@ export default function FloatingNixi() {
                     href="/nixi"
                     className="rounded-full border-2 border-rose px-3 py-2 text-center text-xs font-bold text-deep"
                   >
-                    Open Talk page
+                    Book with Nixi
                   </a>
                 </div>
               </div>
