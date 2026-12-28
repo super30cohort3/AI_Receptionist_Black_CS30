@@ -9,7 +9,13 @@ anon key). These two are public by design: RLS decides what each signed-in perso
 
 ## Joining a clinic
 New organisation: `/join` creates the login and calls `create_clinic`. Staff: an owner or admin makes a
-one-time code on `/team` (`create_staff_invite`), and the person uses it on `/login` (`accept_staff_invite`).
+one-time code on `/team` (`create_staff_invite`), and the person uses it on `/login` (`accept_staff_invite`). They get no access until an owner or admin confirms
+them (`list_join_requests`, `review_join_request`). Only the owner can confirm an admin.
+
+## Doctor slots
+A new doctor is asked for their weekly slots before anything else. `save_doctor_slots` replaces the week in
+`doctor_availability`, which can hold several blocks a day, and clears the lunch break, because a break is a slot
+that is not chosen. `/slots` shows every doctor's slots for one day (`get_day_slots`). Doctors see only their own.
 
 ## Nixi routes (`Authorization: Bearer <NIXI_API_KEY>`, POST)
 | Route | Body |

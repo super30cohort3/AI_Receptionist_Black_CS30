@@ -40,6 +40,16 @@ export async function myClinics(): Promise<Clinic[]> {
   return data.map((m) => ({ ...m.clinics, role: m.role }));
 }
 
+export type JoinRequest = { clinic_name: string; role: string; declined: boolean };
+
+// Clinics this person asked to join that have not confirmed them.
+export async function myJoinRequests(): Promise<JoinRequest[]> {
+  const { data, error } = await supabase().rpc("my_join_requests");
+  if (error) throw new Error("Could not check your joining request. Please try again.");
+  return data;
+}
+
+// Uses the code. The clinic must still confirm the person before they get in.
 export async function joinClinic(code: string, fullName: string) {
   const { error } = await supabase().rpc("accept_staff_invite", { p_code: code, p_full_name: fullName });
   if (error) throw new Error(error.code === "P0001" ? error.message : "Could not join the clinic. Please try again.");
