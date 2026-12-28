@@ -19,10 +19,11 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 export const NIXI_MODEL_URL = "/models/nixi.glb";
+export const NIXI_ANIMATION_URL = "/models/retargeted_animations.glb";
 export const NIXI_FALLBACK_IMAGE = "/nixi.jpg";
 
 export type NixiState = "idle" | "incoming" | "greeting" | "thinking" | "speaking" | "booked";
-export type NixiAction = "hi" | "turn" | "booked" | "care";
+export type NixiAction = "hi" | "turn" | "booked" | "care" | "victory";
 export type NixiActionRequest = { name: NixiAction; id: number };
 
 /**
@@ -32,8 +33,14 @@ export type NixiActionRequest = { name: NixiAction; id: number };
  * - human_000093 (8.3s): slow breathing, small arm sway and head drift -> idle loop.
  */
 const CLIP = { greet: "human_000052", walk: "human_000088", idle: "human_000093" } as const;
+const RETARGETED_CLIP = {
+  help: "Help_One_Arm_RT",
+  yes: "Yes_RT",
+  walk: "Walk_RT",
+  victory: "Victory_Fist_Pump_RT",
+} as const;
 
-const ACTION_MS: Record<NixiAction, number> = { hi: 2800, turn: 1500, booked: 2400, care: 2600 };
+const ACTION_MS: Record<NixiAction, number> = { hi: 2800, turn: 1500, booked: 2600, care: 2600, victory: 2600 };
 const CELEBRATE_MS = 1900;
 const BOOKED_HOLD_MS = 2800; // greet clip plays during "booked", then Nixi settles to idle
 const FADE = 0.3;
@@ -46,13 +53,20 @@ let modelLoadedOnce = false;
 /** The walk clip moves the Hips 1.3 m forward. Remove the root motion so Nixi walks in place. */
 function prepareClips(source: THREE.AnimationClip[]) {
   return source.map(clip => {
-    if (clip.name !== CLIP.walk) return clip;
+    if (clip.name !== CLIP.walk && clip.name !== RETARGETED_CLIP.walk && clip.name !== RETARGETED_CLIP.yes) return clip;
     const copy = clip.clone();
     for (const track of copy.tracks) {
       if (track.name.endsWith("Hips.position") && track instanceof THREE.VectorKeyframeTrack) {
         const startZ = track.values[2];
         for (let i = 2; i < track.values.length; i += 3) track.values[i] = startZ;
       }
+    }
+    if (clip.name === RETARGETED_CLIP.yes) {
+      copy.tracks = copy.tracks.filter(track =>
+        !track.name.startsWith("Hips.") &&
+        !track.name.startsWith("Neck.") &&
+        !track.name.startsWith("Head."),
+      );
     }
     return copy;
   });
@@ -100,11 +114,13 @@ type SceneProps = {
   action: NixiActionRequest | null;
   talking: boolean;
   interactive: boolean;
+  initialGreeting: boolean;
   onReady: () => void;
 };
 
-function NixiScene({ state, action, talking, interactive, onReady }: SceneProps) {
+function NixiScene({ state, action, talking, interactive, initialGreeting, onReady }: SceneProps) {
   const gltf = useGLTF(NIXI_MODEL_URL, false);
+  const retargeted = useGLTF(NIXI_ANIMATION_URL, false);
   const model = useMemo(() => {
     const copy = cloneSkinned(gltf.scene) as THREE.Group;
     copy.traverse(o => {
@@ -112,15 +128,20 @@ function NixiScene({ state, action, talking, interactive, onReady }: SceneProps)
     });
     return copy;
   }, [gltf.scene]);
-  const clips = useMemo(() => prepareClips(gltf.animations), [gltf.animations]);
+  const clips = useMemo(
+    () => prepareClips([...gltf.animations, ...retargeted.animations]),
+    [gltf.animations, retargeted.animations],
+  );
   const { actions } = useAnimations(clips, model);
   const shadow = useShadowTexture();
 
   const rig = useRef<THREE.Group>(null);
   const current = useRef<THREE.AnimationAction | null>(null);
-  const activeAction = useRef<{ name: NixiAction; start: number } | null>(null);
+  const activeAction = useRef<{ name: NixiAction | "initialHelp"; start: number } | null>(null);
   const stateStart = useRef(0);
   const celebrateStart = useRef<number | null>(null);
+  const initialGreetingPlayed = useRef(false);
+  const initialGreetingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Refs keep the render loop free of re-subscriptions while props change.
   const talkingRef = useRef(talking);
@@ -164,21 +185,37 @@ function NixiScene({ state, action, talking, interactive, onReady }: SceneProps)
     let timeScale = 1;
 
     if (act) {
-      if (act.name === "care") timeScale = 0.9;
-      else if (act.name === "booked") timeScale = 1.05;
-      if (act.name !== "turn") {
+      if (act.name === "care") {
         clip = CLIP.greet;
         loop = false;
+        timeScale = 0.9;
+      } else if (act.name === "booked") {
+        clip = RETARGETED_CLIP.yes;
+        loop = false;
+        timeScale = 1;
+      } else if (act.name === "victory") {
+        clip = RETARGETED_CLIP.victory;
+        loop = false;
+        timeScale = 1;
+      } else if (act.name === "hi" || act.name === "initialHelp") {
+        clip = RETARGETED_CLIP.help;
+        loop = false;
+        timeScale = 1;
+      } else {
+        clip = CLIP.idle;
+        loop = true;
       }
     } else if (state === "incoming") {
-      clip = CLIP.walk;
+      clip = RETARGETED_CLIP.walk;
+      loop = true;
       timeScale = 1.15;
     } else if (state === "greeting") {
       clip = CLIP.greet;
+      loop = false;
     } else if (state === "booked") {
       if (now - stateStart.current < BOOKED_HOLD_MS) {
-        clip = CLIP.greet;
-        timeScale = 1.05;
+        clip = RETARGETED_CLIP.yes;
+        loop = false;
       }
     } else if (state === "thinking") {
       timeScale = 0.55;
@@ -202,6 +239,25 @@ function NixiScene({ state, action, talking, interactive, onReady }: SceneProps)
       if (timer) clearTimeout(timer);
     };
   }, [state]);
+
+  useEffect(() => {
+    if (!initialGreeting) return;
+    if (!initialGreetingPlayed.current) {
+      initialGreetingPlayed.current = true;
+      activeAction.current = { name: "initialHelp", start: performance.now() };
+    }
+    applyBaseRef.current();
+    if (initialGreetingTimer.current) clearTimeout(initialGreetingTimer.current);
+    initialGreetingTimer.current = setTimeout(() => {
+      activeAction.current = null;
+      applyBaseRef.current();
+      initialGreetingTimer.current = null;
+    }, 2900);
+    return () => {
+      if (initialGreetingTimer.current) clearTimeout(initialGreetingTimer.current);
+      initialGreetingTimer.current = null;
+    };
+  }, [initialGreeting]);
 
   // React to one-shot actions from the hero controls (Say Hi, Turn Around, Booking Done, Take Care).
   const actionId = action?.id ?? -1;
@@ -407,6 +463,7 @@ export type Nixi3DProps = {
   action?: NixiActionRequest | null;
   talking?: boolean;
   interactive?: boolean;
+  initialGreeting?: boolean;
   /** Show the audio-bar indicator while Nixi speaks. */
   indicator?: boolean;
   className?: string;
@@ -419,6 +476,7 @@ export default function Nixi3D({
   action = null,
   talking = false,
   interactive = false,
+  initialGreeting = false,
   indicator = true,
   className = "",
   fallbackSrc = NIXI_FALLBACK_IMAGE,
@@ -480,6 +538,7 @@ export default function Nixi3D({
                 action={action}
                 talking={talking}
                 interactive={interactive && finePointer}
+                initialGreeting={initialGreeting}
                 onReady={handleReady}
               />
             </Suspense>
@@ -510,3 +569,4 @@ export default function Nixi3D({
 
 // One shared fetch/parse for every Canvas on the page. Client-only so SSR never calls the loader.
 if (typeof window !== "undefined") useGLTF.preload(NIXI_MODEL_URL, false);
+if (typeof window !== "undefined") useGLTF.preload(NIXI_ANIMATION_URL, false);

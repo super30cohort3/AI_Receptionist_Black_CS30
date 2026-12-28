@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Nixi3D, { type NixiAction, type NixiActionRequest, type NixiState } from "@/components/Nixi3D";
+import { speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
 
 type Emotion = "happy" | "excited" | "curious" | "thinking" | "surprised" | "listening" | "caring" | "confused";
 // The GLB has no facial blendshapes, so each mood maps to a body state or an action.
@@ -28,7 +29,7 @@ export default function Nixi() {
   const [text, setText] = useState("Click Nixi, type, or press Talk.");
   const [action, setAction] = useState<NixiActionRequest>({ name: "hi", id: 0 });
 
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => stopNixiSpeech(), []);
 
   const setMood = useCallback((mood: Emotion) => {
     setEmotion(mood);
@@ -38,13 +39,7 @@ export default function Nixi() {
 
   function say(line: string, mood: Emotion) {
     setText(line); setMood(mood);
-    if (!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(line);
-    u.lang = "en-IN";
-    u.onstart = () => setSpeaking(true);
-    u.onend = u.onerror = () => setSpeaking(false);
-    speechSynthesis.speak(u);
+    void speakNixi(line, "en-IN", setSpeaking);
   }
   function answer(q: string) {
     const hit = replies.find(([r]) => r.test(q));
@@ -55,7 +50,7 @@ export default function Nixi() {
     const w = window as any;
     const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Rec) return setText("Voice input isn't supported in this browser. Please type instead.");
-    speechSynthesis.cancel(); setSpeaking(false);
+    stopNixiSpeech(); setSpeaking(false);
     const r = new Rec(); r.lang = "en-IN";
     r.onresult = (e: any) => answer(e.results[0][0].transcript);
     r.onerror = () => { setText("I couldn't hear you. Check microphone permission."); setMood("confused"); };

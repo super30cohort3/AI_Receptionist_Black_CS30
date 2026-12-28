@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Nixi3D, { type NixiActionRequest } from "./Nixi3D";
 import { NIXI_DEMO_EVENT, type DemoLang, type NixiDemoEventDetail, pendingDemo } from "@/lib.nixi";
+import { speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
 
 const LANGUAGES: DemoLang[] = ["English", "Hindi", "Hinglish"];
 const greetings: Record<DemoLang, { code: string; line: string }> = {
@@ -21,7 +22,7 @@ export default function FloatingNixi() {
   const g = greetings[lang];
 
   const stopSpeech = useCallback(() => {
-    window.speechSynthesis?.cancel();
+    stopNixiSpeech();
     setTalking(false);
   }, []);
 
@@ -50,18 +51,10 @@ export default function FloatingNixi() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, closePanel]);
 
-  useEffect(() => () => {
-    window.speechSynthesis?.cancel();
-  }, []);
+  useEffect(() => () => stopNixiSpeech(), []);
 
   function speakGreeting() {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(g.line);
-    u.lang = g.code;
-    u.onstart = () => setTalking(true);
-    u.onend = u.onerror = () => setTalking(false);
-    window.speechSynthesis.speak(u);
+    void speakNixi(g.line, g.code, setTalking);
   }
 
   function chooseLang(next: DemoLang) {

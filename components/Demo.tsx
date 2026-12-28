@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Nixi3D, { type NixiState } from "./Nixi3D";
 import { NIXI_DEMO_EVENT, type DemoLang, type NixiDemoEventDetail, pendingDemo } from "@/lib.nixi";
+import { speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
 
 const script: Record<DemoLang, { code: string; ask: string; want: string; offer: string; done: string }> = {
   English: { code: "en-IN", ask: "Hello, this is Nixi. How can I help you?", want: "I want an appointment tomorrow.", offer: "Sure. Which time suits you?", done: "Your appointment is booked for tomorrow at " },
@@ -17,22 +18,18 @@ export default function Demo() {
   const [run, setRun] = useState(0);
   const s = script[lang];
   function say(line: string) {
-    if (!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(line); u.lang = s.code;
-    u.onstart = () => setTalking(true); u.onend = u.onerror = () => setTalking(false);
-    speechSynthesis.speak(u);
+    void speakNixi(line, s.code, setTalking);
   }
   useEffect(() => {
     if (step !== 1 && step !== 2) return;
     const t = setTimeout(() => { if (step === 1) say(s.ask); else say(s.offer); setStep(step + 1); }, step === 1 ? 1500 : 4500);
     return () => clearTimeout(t);
   }, [step, run]);
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => stopNixiSpeech(), []);
   // The floating widget can start this demo with the language chosen there.
   useEffect(() => {
     function start(detail: NixiDemoEventDetail) {
-      window.speechSynthesis?.cancel();
+      stopNixiSpeech();
       setTalking(false);
       setSlot("");
       setLang(detail.lang);
@@ -53,7 +50,15 @@ export default function Demo() {
   }, []);
   const nixiState: NixiState = step === 0 ? "idle" : step === 1 ? "incoming" : step === 2 ? "greeting" : step === 3 ? "thinking" : "booked";
   return <div className="card grid gap-4 p-5 md:grid-cols-2">
-    <div className="h-80 min-h-0"><Nixi3D state={nixiState} talking={talking} interactive indicator={false} /></div>
+    <div className="h-80 min-h-0">
+      <Nixi3D
+        state={nixiState}
+        action={step === 3 ? { name: "victory", id: run + 300 } : null}
+        talking={talking}
+        interactive
+        indicator={false}
+      />
+    </div>
     <div className="space-y-3" aria-live="polite">
       <p className="text-xs font-bold text-deep">SIMULATED DEMO: no real call or WhatsApp message is made.</p>
       <label className="block text-sm font-semibold">Language
