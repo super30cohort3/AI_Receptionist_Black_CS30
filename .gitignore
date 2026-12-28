@@ -1,18 +1,36 @@
 node_modules/
 .next/
-.env
-.env.*
-!.env.example
 out/
 build/
 coverage/
 .vercel/
+supabase/.temp/
+
+# Local environment files. Keep .env.example tracked.
+.env
+.env.*
+!.env.example
+.env.local
+.env.development.local
+.env.production.local
+.env.test.local
+.env*.local
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Logs and local tooling
 *.log
+*.tsbuildinfo
 .freebuff/
 .agents/
 .claude/
 .codex/
 .impeccable/
-*.tsbuildinfo
 .DS_Store
 Thumbs.db

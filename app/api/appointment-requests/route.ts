@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { phoneNumber } from "@/lib.nixi-api";
 import { listPending } from "@/lib.staff-api";
 import { flushNotifications } from "@/lib/notifications/flush";
+import { guardJson } from "@/lib/http-server";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -12,6 +14,13 @@ const reply = (status: number, body: object) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: Request) {
+  const bad = await guardJson(req);
+  if (bad) return bad;
+  const limited = await enforceRateLimit(req, "staff:requests:create", 120, {
+    identifier: `staff:${req.headers.get("authorization") ?? ""}`,
+  });
+  if (limited) return limited;
+
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
   if (!url || !key) return reply(503, { error: "Booking is not set up yet." });
 
@@ -51,10 +60,16 @@ export async function POST(req: Request) {
     // P0001 messages are written by our own database functions.
     if (error.code === "P0001")
       return reply(error.message.startsWith("Not authorized") ? 403 : 422, { error: error.message });
+    console.error("Staff request database error", error.code);
     return reply(500, { error: "Could not create the request." });
   }
   after(flushNotifications);
   return reply(201, { requestId: data, status: "pending" });
 }
 
-export const GET = (req: Request) => listPending(req);
+export const GET = async (req: Request) => {
+  const limited = await enforceRateLimit(req, "staff:requests:list", 120, {
+    identifier: `staff:${req.headers.get("authorization") ?? ""}`,
+  });
+  return limited ?? listPending(req);
+};

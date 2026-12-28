@@ -24,7 +24,7 @@ export default function Register() {
       // Skipped when an earlier try already created it.
       if (ready && !(await myClinics()).some((c) => c.name === clinic)) await createClinic(clinic, city, phone);
       setSignedIn(ready);
-      const r = await fetch("/api/register", { method: "POST", body: JSON.stringify({ ...Object.fromEntries(data), services: chosen.join(", ") }) });
+      const r = await fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(data), services: chosen.join(", ") }) });
       if (!r.ok) throw new Error((await r.json()).error);
       set("done"); window.scrollTo(0, 0);
     } catch (x) { setError((x as Error).message || "Something went wrong."); set("idle"); }

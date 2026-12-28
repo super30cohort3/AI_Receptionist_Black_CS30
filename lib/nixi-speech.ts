@@ -50,7 +50,17 @@ export async function speakNixi(line: string, lang: string, onState: (speaking: 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: line, language: lang }),
     });
-    if (!response.ok) throw new Error(`Nixi TTS unavailable (${response.status})`);
+    if (!response.ok) {
+      let detail = "";
+      try {
+        const payload = await response.json() as { providerStatus?: number; providerCode?: string };
+        detail = payload.providerStatus ? ` (${payload.providerStatus}${payload.providerCode ? ` ${payload.providerCode}` : ""})` : "";
+      } catch {
+        // Browser fallback remains available when the route returns no JSON.
+      }
+      console.warn(`ElevenLabs TTS unavailable${detail}; using browser speech fallback.`);
+      throw new Error(`Nixi TTS unavailable (${response.status})`);
+    }
     if (version !== requestVersion) return;
     const blob = await response.blob();
     if (version !== requestVersion) return;

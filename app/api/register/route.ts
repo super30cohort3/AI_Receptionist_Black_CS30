@@ -1,7 +1,7 @@
-
 import { createClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
 import { sections } from "@/lib.fields";
+import { guardJson, noStoreHeaders } from "@/lib/http-server";
 
 const main = [
   "full_name",
@@ -13,42 +13,45 @@ const main = [
   "language",
 ];
 
+const respond = (body: object, status = 200) =>
+  Response.json(body, { status, headers: noStoreHeaders });
+
 export async function POST(req: Request) {
+  const bad = await guardJson(req, 32 * 1024);
+  if (bad) return bad;
+
   const {
     SUPABASE_URL: url,
     SUPABASE_SERVICE_ROLE_KEY: key,
-    OTP_HMAC_SECRET: rateSecret,
+    RATE_LIMIT_SECRET,
+    OTP_HMAC_SECRET,
   } = process.env;
+  // Prefer a separate rate-limit key; fall back to the existing OTP secret.
+  const rateSecret = RATE_LIMIT_SECRET || OTP_HMAC_SECRET;
 
   if (!url || !key || !rateSecret || rateSecret.length < 32) {
-    return Response.json(
-      { error: "Registration is not set up yet." },
-      { status: 503 }
-    );
+    return respond({ error: "Registration is not set up yet." }, 503);
   }
 
-const ip =
-  process.env.VERCEL === "1"
-    ? req.headers
-        .get("x-vercel-forwarded-for")
-        ?.split(",")[0]
-        ?.trim()
-    : process.env.NODE_ENV !== "production"
-      ? "local-development"
-      : "";
+  const ip =
+    process.env.VERCEL === "1" || process.env.VERCEL_ENV
+      ? req.headers
+          .get("x-vercel-forwarded-for")
+          ?.split(",")[0]
+          ?.trim()
+      : process.env.NODE_ENV !== "production"
+        ? "local-development"
+        : "";
 
-if (!ip) {
-  return Response.json(
-    { error: "Could not verify request origin." },
-    { status: 503 }
-  );
-}
+  if (!ip) {
+    return respond({ error: "Could not verify request origin." }, 503);
+  }
 
   const ipHash = createHmac("sha256", rateSecret)
     .update(ip)
     .digest("hex");
 
-  const db = createClient(url, key);
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: allowed, error: limitError } = await db.rpc(
     "consume_registration_rate_limit",
@@ -56,17 +59,12 @@ if (!ip) {
   );
 
   if (limitError) {
-    return Response.json(
-      { error: "Registration is temporarily unavailable." },
-      { status: 503 }
-    );
+    console.error("Registration rate limit error", limitError.code);
+    return respond({ error: "Registration is temporarily unavailable." }, 503);
   }
 
   if (allowed !== true) {
-    return Response.json(
-      { error: "Too many attempts. Please try again later." },
-      { status: 429 }
-    );
+    return respond({ error: "Too many attempts. Please try again later." }, 429);
   }
 
   const body = await req.json().catch(() => null);
@@ -82,10 +80,7 @@ if (!ip) {
     !/^\S+@\S+\.\S+$/.test(get("email")) ||
     !/^[1-9]\d{5}$/.test(get("pin"))
   ) {
-    return Response.json(
-      { error: "Please check your details." },
-      { status: 400 }
-    );
+    return respond({ error: "Please check your details." }, 400);
   }
 
   const row = Object.fromEntries(main.map((k) => [k, get(k)]));
@@ -101,11 +96,9 @@ if (!ip) {
     .insert({ ...row, details });
 
   if (error) {
-    return Response.json(
-      { error: "Could not save. Please try again." },
-      { status: 500 }
-    );
+    console.error("Registration insert error", error.code);
+    return respond({ error: "Could not save. Please try again." }, 500);
   }
 
-  return Response.json({ ok: true });
+  return respond({ ok: true });
 }
