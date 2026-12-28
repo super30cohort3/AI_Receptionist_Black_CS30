@@ -20,6 +20,7 @@ that is not chosen. `/slots` shows every doctor's slots for one day (`get_day_sl
 ## Nixi routes (`Authorization: Bearer <NIXI_API_KEY>`, POST)
 | Route | Body |
 |---|---|
+| `/api/nixi/clinics` | none; lists every clinic's name, city and doctors' names |
 | `/api/nixi/directory` | `clinicId` |
 | `/api/nixi/slots` | `clinicId`, `doctorId`, `date` |
 | `/api/nixi/requests` | `clinicId`, `doctorId`, `patientName`, `patientPhone`, `patientEmail`, `proposedStart`, `serviceId?` |
