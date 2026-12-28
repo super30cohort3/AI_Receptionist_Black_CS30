@@ -112,6 +112,24 @@ const row = must(await owner.client.from("pending_changes").select("status, pati
 check("Nixi: stored as pending with 10-digit phone", row.status === "pending" && row.patient_phone === "9876500011", JSON.stringify(row));
 r = await nixi("requests", booking); check("Nixi: held slot refused", r.status === 422, JSON.stringify(r));
 
+// A second clinic, opened by someone else, is bookable straight away and stays separate.
+const other = await user("friend");
+const clinic2 = must(await other.client.rpc("create_clinic", { p_name: "API", p_city: "Pune" }));
+const doctor2 = must(await other.client.from("doctors")
+  .insert({ clinic_id: clinic2, name: "D2" }).select("id").single()).id;
+must(await other.client.from("doctor_availability").insert(
+  [0, 1, 2, 3, 4, 5, 6].map(weekday => ({ clinic_id: clinic2, doctor_id: doctor2, weekday, starts_at: "09:00", ends_at: "17:00" }))));
+r = await nixi("clinics", {}, owner.token); check("Nixi: clinic list needs the key", r.status === 401, r.status);
+r = await nixi("clinics", {});
+const listed = [clinic, clinic2].map(id => r.clinics?.find(c => c.id === id));
+check("Nixi: lists every clinic with its doctors", listed[0]?.doctors.join() === "D" && listed[1]?.doctors.join() === "D2", JSON.stringify(listed));
+check("Nixi: clinic list has only public details", Object.keys(listed[0] ?? {}).sort().join() === "city,doctors,id,name,timezone", JSON.stringify(listed[0]));
+r = await nixi("requests", { ...booking, doctorId: doctor2 }); check("Nixi: another clinic's doctor is refused", r.status === 422, JSON.stringify(r));
+r = await nixi("requests", { ...booking, clinicId: clinic2, doctorId: doctor2 }); check("Nixi: books at the second clinic", r.status === 201, JSON.stringify(r));
+const seen = async c => must(await c.from("pending_changes").select("id")).map(x => x.id);
+check("each owner sees only their own clinic's requests",
+  (await seen(other.client)).join() === r.requestId && !(await seen(owner.client)).includes(r.requestId));
+
 const details = { clinicId: clinic, patientName: "Asha", patientPhone: "9876543210", appointmentDate: day, action: "cancel" };
 r = await nixi("identity/start", details); check("start is 503 with no provider", r.status === 503, JSON.stringify(r));
 
