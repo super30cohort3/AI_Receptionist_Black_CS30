@@ -53,8 +53,11 @@ let modelLoadedOnce = false;
 /** The walk clip moves the Hips 1.3 m forward. Remove the root motion so Nixi walks in place. */
 function prepareClips(source: THREE.AnimationClip[]) {
   return source.map(clip => {
-    if (clip.name !== CLIP.walk && clip.name !== RETARGETED_CLIP.walk && clip.name !== RETARGETED_CLIP.yes) return clip;
     const copy = clip.clone();
+    // Keep the upper body steady across clips; the imported neck keys tend to
+    // exaggerate side-to-side motion on Nixi's proportions.
+    copy.tracks = copy.tracks.filter(track => !track.name.startsWith("Neck."));
+    if (clip.name !== CLIP.walk && clip.name !== RETARGETED_CLIP.walk && clip.name !== RETARGETED_CLIP.yes) return copy;
     for (const track of copy.tracks) {
       if (track.name.endsWith("Hips.position") && track instanceof THREE.VectorKeyframeTrack) {
         const startZ = track.values[2];
@@ -283,24 +286,24 @@ function NixiScene({ state, action, talking, interactive, initialGreeting, onRea
     const isTalking = talkingRef.current;
 
     // Gentle floating and sway so Nixi feels alive without being distracting.
-    let y = Math.sin(t * 1.25) * 0.028;
-    let rx = Math.sin(t * 0.85) * 0.008;
+    let y = Math.sin(t * 1.25) * 0.01;
+    let rx = Math.sin(t * 0.85) * 0.003;
     let ry = 0;
-    let rz = Math.sin(t * 0.65) * 0.01;
+    let rz = Math.sin(t * 0.65) * 0.003;
 
     if (s === "incoming") {
       // Lean toward the caller and bob a little: attention-grabbing, but still friendly.
-      rx += 0.055 + Math.sin(t * 6) * 0.018;
-      y += Math.sin(t * 6) * 0.012;
+      rx += 0.025 + Math.sin(t * 6) * 0.008;
+      y += Math.sin(t * 6) * 0.005;
     } else if (s === "thinking") {
-      rz += 0.028;
-      rx -= 0.02;
+      rz += 0.012;
+      rx -= 0.008;
     }
 
     if (isTalking) {
       // No lip-sync in the GLB: a small rhythmic body movement accompanies the audio indicator.
-      y += Math.abs(Math.sin(t * 7)) * 0.01;
-      rx += Math.sin(t * 7) * 0.012;
+      y += Math.abs(Math.sin(t * 7)) * 0.004;
+      rx += Math.sin(t * 7) * 0.004;
     }
 
     if (celebrateStart.current !== null) {
@@ -309,8 +312,8 @@ function NixiScene({ state, action, talking, interactive, initialGreeting, onRea
         celebrateStart.current = null;
       } else {
         const p = elapsed / (CELEBRATE_MS / 1000);
-        y += Math.abs(Math.sin(Math.PI * p * 2)) * 0.1 * (1 - 0.4 * p);
-        rz += Math.sin(Math.PI * p * 4) * 0.045 * Math.sin(Math.PI * p);
+        y += Math.abs(Math.sin(Math.PI * p * 2)) * 0.04 * (1 - 0.4 * p);
+        rz += Math.sin(Math.PI * p * 4) * 0.018 * Math.sin(Math.PI * p);
       }
     }
 
@@ -336,15 +339,15 @@ function NixiScene({ state, action, talking, interactive, initialGreeting, onRea
       let yaw = 0;
       let roll = 0;
       if (s === "thinking") {
-        pitch = -0.07;
-        yaw = Math.sin(t * 0.5) * 0.08;
-        roll = 0.11 + Math.sin(t * 0.9) * 0.025;
+        pitch = -0.035;
+        yaw = Math.sin(t * 0.5) * 0.025;
+        roll = 0.05 + Math.sin(t * 0.9) * 0.01;
       } else if (s === "incoming") {
-        roll = 0.05;
+        roll = 0.025;
       }
       if (isTalking) {
-        pitch += Math.sin(t * 8) * 0.025;
-        roll += Math.sin(t * 4) * 0.018;
+        pitch += Math.sin(t * 8) * 0.01;
+        roll += Math.sin(t * 4) * 0.008;
       }
       if (pitch || yaw || roll) {
         scratch.quat.setFromEuler(scratch.euler.set(pitch, yaw, roll, "YXZ"));

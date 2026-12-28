@@ -25,17 +25,32 @@ export default function Home() {
       <div className="flex items-center gap-4"><a href="/login" className="font-bold text-deep">Staff login</a><a href="/join" className="btn !px-4 !py-2">JOIN HERE ♥</a></div>
     </nav>
 
-    <section id="top" className="mx-auto grid min-h-[90svh] max-w-6xl items-center gap-6 px-5 py-8 md:grid-cols-2">
-      <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }}>
-        <p className="font-bold text-rose">Care. Anytime.</p>
-        <h1 className="my-4 text-4xl font-extrabold leading-tight text-deep md:text-6xl">Your Business Deserves a Receptionist. Meet Nixi!</h1>
-        <p className="mb-6 text-lg">Your friendly AI receptionist that answers calls, books appointments and takes care of your customers 24/7.</p>
-        <div className="flex flex-wrap gap-3"><a href="/join" className="btn">JOIN HERE ♥</a>
-          <a href="/nixi" className="rounded-full border-2 border-rose px-6 py-3 font-bold text-deep">Meet Nixi</a></div>
+    <section id="top" className="relative mx-auto grid min-h-[90svh] max-w-6xl items-center gap-8 overflow-hidden px-5 py-12 md:grid-cols-[minmax(0,.92fr)_minmax(22rem,1.08fr)] md:px-8">
+      <motion.div
+        initial={{ opacity: 0, x: -30 }}
+        animate={{ opacity: 1, x: 0 }}
+        className="relative z-10 max-w-xl"
+      >
+        <h1 className="text-[clamp(3.25rem,7vw,6.5rem)] font-extrabold leading-[0.88] tracking-[-0.045em] text-deep">
+          Your Business Deserves a Receptionist.
+          <span className="block text-rose">Meet Nixi!</span>
+        </h1>
+        <p className="mt-7 max-w-xl text-lg leading-relaxed md:text-xl">
+          Your friendly AI receptionist that answers calls, books appointments and takes care of your customers 24/7.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <a href="/join" className="btn !px-7 !py-3.5">JOIN HERE ♥</a>
+          <a href="/nixi" className="rounded-full border-2 border-rose px-7 py-3.5 font-bold text-deep">Meet Nixi</a>
+        </div>
+        <p className="mt-5 text-sm font-bold tracking-[-0.02em] text-rose">Care. Anytime.</p>
       </motion.div>
-      <div className="relative flex h-[75svh] items-center justify-center">
-        <div onClick={() => setHello(!hello)} className="relative h-full w-full"><HeroNixi /></div>
-        {bubbles.map(([t, p], i) => <motion.div key={t} animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 3 + i * .5 }} className={`pointer-events-none absolute ${p} rounded-2xl bg-white/90 px-3 py-2 text-xs font-bold shadow-lg`}>{t}</motion.div>)}
+      <div className="relative flex h-[68svh] min-h-[34rem] items-center justify-center md:h-[78svh]">
+        <div
+          aria-hidden
+          className="absolute inset-[8%_2%_5%] rounded-[2.5rem] bg-blush/75"
+        />
+        <div onClick={() => setHello(!hello)} className="relative z-10 h-full w-full"><HeroNixi /></div>
+        {bubbles.map(([t, p], i) => <motion.div key={t} animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 3 + i * .5 }} className={`pointer-events-none absolute z-20 ${p} rounded-2xl border border-dusty/60 bg-white/95 px-3 py-2 text-xs font-bold shadow-lg`}>{t}</motion.div>)}
         {hello && <motion.p role="status" initial={{ scale: .6 }} animate={{ scale: 1 }} className="absolute bottom-4 max-w-xs rounded-3xl bg-deep p-4 text-center text-white shadow-xl">Hey! I&apos;m Nixi, your friendly AI receptionist. How can I help you today?</motion.p>}
       </div>
     </section>

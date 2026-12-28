@@ -9,3 +9,10 @@ coverage/
 .vercel/
 *.log
 .freebuff/
+.agents/
+.claude/
+.codex/
+.impeccable/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

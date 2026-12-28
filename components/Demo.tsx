@@ -53,7 +53,6 @@ export default function Demo() {
     <div className="h-80 min-h-0">
       <Nixi3D
         state={nixiState}
-        action={step === 3 ? { name: "victory", id: run + 300 } : null}
         talking={talking}
         interactive
         indicator={false}
