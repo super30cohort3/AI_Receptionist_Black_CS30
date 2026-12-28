@@ -1,9 +1,10 @@
 "use client";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { createClinic, joinClinic, myClinics, openAccount, signOut, supabase } from "@/lib.supabase-browser";
+import { createClinic, type JoinRequest, joinClinic, myClinics, myJoinRequests, openAccount, signOut, supabase } from "@/lib.supabase-browser";
 
 // signin: has an account. join: new staff with a code. finish: signed in, but in no clinic yet.
-type Mode = "loading" | "signin" | "join" | "finish";
+// waiting: used a code, and the clinic has not confirmed them yet.
+type Mode = "loading" | "signin" | "join" | "finish" | "waiting";
 
 const Field = ({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
   <label className="block font-semibold">{label}<input className="field mt-1" required maxLength={200} {...input} /></label>
@@ -15,17 +16,29 @@ export default function Login() {
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState<Record<string, string>>({});
 
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+
   // Sends people with a clinic to their page, and everyone else to the right form.
   async function route() {
     if ((await myClinics()).length > 0) return window.location.replace("/virtual");
     const { data } = await supabase().auth.getSession();
     setSaved(data.session?.user.user_metadata ?? {});
-    setMode(data.session ? "finish" : "signin");
+    if (!data.session) return setMode("signin");
+    const asked = await myJoinRequests();
+    setRequests(asked);
+    setMode(asked.some((r) => !r.declined) ? "waiting" : "finish");
   }
 
   useEffect(() => {
     route().catch((e: Error) => { setMessage(e.message); setMode("signin"); });
   }, []);
+
+  // While waiting, look every 15 seconds and go in as soon as the clinic confirms.
+  useEffect(() => {
+    if (mode !== "waiting") return;
+    const timer = setInterval(() => route().catch(() => {}), 15_000);
+    return () => clearInterval(timer);
+  }, [mode]);
 
   function onSubmit(action: (get: (name: string) => string) => Promise<void>) {
     return async (e: FormEvent<HTMLFormElement>) => {
@@ -98,7 +111,18 @@ export default function Login() {
         <p className="mt-6 text-center">New organisation? <a href="/join" className="font-bold text-deep underline">Register here</a></p>
       </>}
 
+      {mode === "waiting" && <div className="grid gap-6">
+        {requests.filter((r) => !r.declined).map((r, i) => (
+          <section key={i} role="status" className="card grid gap-3 p-6 md:p-8">
+            <h2 className="text-2xl font-extrabold text-deep">Waiting for {r.clinic_name} to confirm you</h2>
+            <p>You asked to join as {r.role === "admin" ? "an admin" : `a ${r.role}`}. The clinic&apos;s owner or admin will see a message to confirm you. This page opens by itself when they do.</p>
+          </section>
+        ))}
+        <button className="font-bold text-deep underline" onClick={signOut}>Sign out</button>
+      </div>}
+
       {mode === "finish" && <div className="grid gap-6">
+        {requests[0]?.declined && <p role="status" className="rounded-3xl bg-blush p-5 font-bold text-deep">{requests[0].clinic_name} did not confirm your request to join. If this is a mistake, ask them for a new code.</p>}
         <p>You are signed in, but not in a clinic yet. Choose one:</p>
         <form onSubmit={useCode} className="card grid gap-5 p-6 md:p-8">
           <h2 className="text-2xl font-extrabold text-deep">Join a clinic</h2>

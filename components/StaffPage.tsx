@@ -1,12 +1,16 @@
 "use client";
 import { type ReactNode, useEffect, useState } from "react";
-import { type Clinic, myClinics, signOut } from "@/lib.supabase-browser";
+import JoinRequests from "@/components/JoinRequests";
+import SlotPicker from "@/components/SlotPicker";
+import { type Clinic, myClinics, signOut, supabase } from "@/lib.supabase-browser";
 
 // Top bar for signed-in pages. Sends anyone without a clinic to the login page.
 export default function StaffPage({ children }: { children: (clinic: Clinic) => ReactNode }) {
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [clinicId, setClinicId] = useState("");
   const [error, setError] = useState("");
+  const [newDoctor, setNewDoctor] = useState(""); // A doctor who has not chosen any slots yet.
+  const isDoctor = clinics.find((c) => c.id === clinicId)?.role === "doctor";
 
   useEffect(() => {
     myClinics().then((list) => {
@@ -16,6 +20,17 @@ export default function StaffPage({ children }: { children: (clinic: Clinic) => 
       setClinicId((list.find((c) => c.id === last) ?? list[0]).id);
     }).catch((e: Error) => setError(e.message));
   }, []);
+
+  useEffect(() => {
+    setNewDoctor("");
+    if (!isDoctor) return;
+    let left = false;
+    // The database shows a doctor only their own row.
+    supabase().from("doctors").select("id, doctor_availability(id)").eq("clinic_id", clinicId).eq("active", true)
+      .maybeSingle<{ id: string; doctor_availability: { id: string }[] }>()
+      .then(({ data }) => { if (!left && data?.doctor_availability.length === 0) setNewDoctor(data.id); });
+    return () => { left = true; };
+  }, [clinicId, isDoctor]);
 
   function choose(id: string) {
     localStorage.setItem("nivara-clinic", id);
@@ -42,11 +57,21 @@ export default function StaffPage({ children }: { children: (clinic: Clinic) => 
           <span className="rounded-full bg-blush px-3 py-1 text-deep">{clinic.role}</span>
           <a href="/bookings" className="text-deep">Bookings</a>
           <a href="/virtual" className="text-deep">Requests</a>
+          <a href="/slots" className="text-deep">Slots</a>
           {manager && <a href="/team" className="text-deep">Team</a>}
           <button className="text-deep underline" onClick={signOut}>Sign out</button>
         </div>
       </nav>
-      <div key={clinic.id} className="grid gap-8 px-5 md:px-10">{children(clinic)}</div>
+      <div key={clinic.id} className="grid grid-cols-1 gap-8 px-5 md:px-10">
+        {manager && <JoinRequests clinic={clinic} />}
+        {newDoctor ? (
+          <section className="card mt-6 grid min-w-0 gap-5 p-6 text-lg md:p-10">
+            <h1 className="text-4xl font-extrabold text-deep">Which slots are you available for?</h1>
+            <p>Click each hour you can see patients, then save. It repeats every week, and you can change it later on the Slots page. Until you choose, nobody can book you.</p>
+            <SlotPicker doctorId={newDoctor} onSaved={() => window.location.assign("/slots")} />
+          </section>
+        ) : children(clinic)}
+      </div>
     </main>
   );
 }

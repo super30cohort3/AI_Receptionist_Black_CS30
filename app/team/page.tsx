@@ -21,7 +21,7 @@ function Team({ clinic }: { clinic: Clinic }) {
 
   useEffect(() => {
     if (!manager) return;
-    Promise.all([
+    const load = () => Promise.all([
       supabase().rpc("list_clinic_staff", { p_clinic_id: clinic.id }),
       supabase().from("doctors").select("id, name").eq("clinic_id", clinic.id).is("user_id", null).order("name"),
     ]).then(([people, unlinked]) => {
@@ -29,6 +29,10 @@ function Team({ clinic }: { clinic: Clinic }) {
       setStaff(people.data);
       setDoctors(unlinked.data);
     });
+    load();
+    // Someone was confirmed in the message at the top of the page.
+    window.addEventListener("nivara-staff-changed", load);
+    return () => window.removeEventListener("nivara-staff-changed", load);
   }, [clinic.id, manager]);
 
   async function invite(e: FormEvent<HTMLFormElement>) {
@@ -66,7 +70,7 @@ function Team({ clinic }: { clinic: Clinic }) {
         <button className="btn !bg-deep" disabled={busy}>{busy ? "Please wait…" : "Create joining code"}</button>
         {code && <div role="status" className="rounded-3xl bg-white p-6">
           <p className="select-all text-3xl font-extrabold tracking-wider text-deep">{code}</p>
-          <p className="mt-3">Send this only to that person. They open Staff login, then Join my clinic. It works once, for 7 days, and is not shown again.</p>
+          <p className="mt-3">Send this only to that person. They open Staff login, then Join my clinic. It works once, for 7 days, and is not shown again. When they use it, you get a message here to confirm them.</p>
         </div>}
       </form>
       <section className="card p-6 md:p-10">
