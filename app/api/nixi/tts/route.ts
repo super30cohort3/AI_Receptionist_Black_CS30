@@ -28,8 +28,20 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as
     | { text?: unknown; language?: unknown }
     | null;
-  const text = typeof body?.text === "string" ? body.text.trim().slice(0, 5000) : "";
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text) return NextResponse.json({ error: "text is required" }, { status: 400, headers: noStore });
+
+  if (text.length > 500) {
+    return NextResponse.json({ error: "text is too long" }, { status: 413, headers: noStore });
+  }
+
+  // Site-wide cap, so many IPs together cannot drain the credits.
+  const busy = await enforceRateLimit(request, "nixi:tts:global", 300, {
+    windowSeconds: 3600,
+    failClosed: true,
+    identifier: "global",
+  });
+  if (busy) return busy;
 
   const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
     method: "POST",
@@ -51,16 +63,10 @@ export async function POST(request: Request) {
   });
 
   if (!response.ok) {
-    const upstreamStatus = response.status;
-    let providerCode = "";
-    try {
-      const error = await response.json() as { detail?: { code?: string; status?: string } };
-      providerCode = error.detail?.code ?? error.detail?.status ?? "";
-    } catch {
-      // Keep the client response non-sensitive when ElevenLabs returns a non-JSON error.
-    }
+    // Logged for the owner only; visitors get no provider details.
+    console.error("ElevenLabs TTS request failed", response.status);
     return NextResponse.json(
-      { error: "ElevenLabs TTS request failed", providerStatus: upstreamStatus, providerCode },
+      { error: "ElevenLabs TTS request failed" },
       { status: 502, headers: noStore },
     );
   }

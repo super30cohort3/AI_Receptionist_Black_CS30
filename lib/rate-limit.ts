@@ -75,8 +75,15 @@ export async function enforceRateLimit(
   opts: { windowSeconds?: number; failClosed?: boolean; identifier?: string } = {},
 ): Promise<Response | null> {
   const windowSeconds = opts.windowSeconds ?? 60;
-  const identifier = opts.identifier ?? `ip:${requestIp(req)}`;
-  const result = await checkRateLimit(action, identifier, limit, windowSeconds);
+  const ip = `ip:${requestIp(req)}`;
+  const identifier = opts.identifier ?? ip;
+  // Staff and Nixi keys come from an unchecked header, so a new fake token
+  // would get a new allowance. Limit the IP first.
+  let result: LimitResult = { allowed: true };
+  if (/^(staff|nixi):/.test(identifier)) {
+    result = await checkRateLimit(`${action}:ip`, ip, limit * 2, windowSeconds);
+  }
+  if (result.allowed) result = await checkRateLimit(action, identifier, limit, windowSeconds);
   if (!result.allowed) {
     return jsonError(429, "Too many requests. Please try again shortly.", {
       "Retry-After": String(windowSeconds),
