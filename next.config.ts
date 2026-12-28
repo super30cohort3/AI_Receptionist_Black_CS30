@@ -13,6 +13,8 @@ const supabaseOrigin = (() => {
 
 const connectSources = Array.from(new Set([
   "'self'",
+  // Nixi's 3D model reads its own textures from blob: addresses.
+  "blob:",
   "https://*.supabase.co",
   "wss://*.supabase.co",
   supabaseOrigin,

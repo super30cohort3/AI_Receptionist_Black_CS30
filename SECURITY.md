@@ -9,7 +9,7 @@ See `SECURITY_AUDIT.md` for audit findings and their status.
   `NEXT_PUBLIC_SUPABASE_ANON_KEY` are safe in a browser. They are public by design, and RLS
   decides what each signed-in person can read.
 - Never use the `NEXT_PUBLIC_` prefix for the service-role key, `NIXI_API_KEY`,
-  `OTP_HMAC_SECRET`, `RATE_LIMIT_SECRET`, `ELEVENLABS_API_KEY`, Gmail credentials or
+  `OTP_HMAC_SECRET`, `RATE_LIMIT_SECRET`, `GROQ_API_KEY`, `ELEVENLABS_API_KEY`, Gmail credentials or
   `CRON_SECRET`.
 - Never hardcode credentials in source, SQL, configuration or docs.
 - Never log secret values, OTP codes, tokens, full phone numbers or request bodies.
@@ -33,6 +33,7 @@ separately (development, preview, production):
 | `NIXI_API_KEY` | server | Bearer key for `/api/nixi/*` (32+ characters) |
 | `OTP_HMAC_SECRET` | server | HMAC key for OTP code hashes and registration limits (32+ characters) |
 | `RATE_LIMIT_SECRET` | server | Optional separate HMAC key for API rate limits (falls back to `OTP_HMAC_SECRET`) |
+| `GROQ_API_KEY`, `GROQ_MODEL` | server | AI for Nixi's website chat (model is optional) |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | server | Text-to-speech provider |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM` | server | Booking email sender |
 | `CRON_SECRET` | server | Protects `/api/notifications/retry` (16+ characters) |
@@ -118,6 +119,9 @@ requested again. No stored plaintext code exists.
 - Rate limits are stored in Supabase (`public.consume_rate_limit`), so they apply across
   serverless instances. Key identifiers are HMAC-hashed before storage.
   - `/api/nixi/tts`: 20 requests per minute per IP; fails closed in production.
+  - `/api/nixi/chat` (public): 20 per minute per IP and 1,000 per day for the site; fails closed.
+  - `/api/nixi/chat/request` (public): 20 per hour per IP, 5 per hour per email address and 100
+    per hour for the site; fails closed. It can only create a pending request.
   - `/api/nixi/requests`, `/api/nixi/requests/verified`: 120 per minute per API key.
   - `/api/nixi/identity/start`: 60 per minute; `/api/nixi/identity/confirm`: 120 per minute.
   - `/api/nixi/directory`, `/api/nixi/slots`: 600 per minute.
@@ -138,6 +142,10 @@ requested again. No stored plaintext code exists.
 - Security events (failed verification, rate-limit blocks, membership changes, identity
   verification) are recorded in the append-only audit tables `security_audit` and
   `decision_audit`, readable by clinic owners/admins.
+- Nixi's website chat sends the conversation to Groq. The name, phone and email go in a
+  form that is sent only to this site, and phone numbers or emails typed into the chat are removed
+  first. Names and health details typed into the chat are not removed, so use made-up patients
+  in the demo, and turn on Zero Data Retention in Groq's Data Controls.
 - Collect only the fields needed for booking: name, phone, optional email, clinic, doctor,
   time. Email is used only for booking notifications.
 - Retention: pending requests expire after 24 hours; rate-limit rows are deleted after 48
