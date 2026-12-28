@@ -16,7 +16,7 @@ one-time code on `/team` (`create_staff_invite`), and the person uses it on `/lo
 |---|---|
 | `/api/nixi/directory` | `clinicId` |
 | `/api/nixi/slots` | `clinicId`, `doctorId`, `date` |
-| `/api/nixi/requests` | `clinicId`, `doctorId`, `patientName`, `patientPhone`, `proposedStart`, `serviceId?` |
+| `/api/nixi/requests` | `clinicId`, `doctorId`, `patientName`, `patientPhone`, `patientEmail`, `proposedStart`, `serviceId?` |
 | `/api/nixi/identity/start` | `clinicId`, `patientName`, `patientPhone`, `appointmentDate`, `action` |
 | `/api/nixi/identity/confirm` | `challengeId`, `code` |
 | `/api/nixi/requests/verified` | `challengeId`, `proposedStart?`, `doctorId?` |
@@ -37,3 +37,17 @@ provider. Until then both "start" routes return 503 and no code is created.
 
 ## Local check
 `node supabase/tests/verify_local.mjs`. It commits test rows to the local database and never resets it.
+
+## Booking emails
+Apply `20261228000000_email_notifications.sql` BEFORE deploying this code.
+Set `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM` and `CRON_SECRET` (16 or more random characters) on the server.
+
+| Event | Patient | Clinic owner's login email |
+|---|---|---|
+| Request created | "Pending" acknowledgement | New request |
+| Accepted or rejected | Decision | None |
+
+Emails are queued in `notification_outbox` and sent after each booking request. Failed ones are retried by
+the next booking action, or by `GET /api/notifications/retry` with `Authorization: Bearer <CRON_SECRET>`.
+Schedule that call every few minutes in production. After five attempts a row is marked `failed`; to retry it,
+set `status='pending'`, `attempts=0` in the SQL editor. A crash between sending and recording can repeat one email.

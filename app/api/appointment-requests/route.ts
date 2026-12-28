@@ -1,8 +1,10 @@
 // Staff (owner, admin, receptionist) create pending appointment requests here.
 // This route can never approve or reject one.
+import { after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { phoneNumber } from "@/lib.nixi-api";
 import { listPending } from "@/lib.staff-api";
+import { flushNotifications } from "@/lib/notifications/flush";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -51,6 +53,7 @@ export async function POST(req: Request) {
       return reply(error.message.startsWith("Not authorized") ? 403 : 422, { error: error.message });
     return reply(500, { error: "Could not create the request." });
   }
+  after(flushNotifications);
   return reply(201, { requestId: data, status: "pending" });
 }
 
