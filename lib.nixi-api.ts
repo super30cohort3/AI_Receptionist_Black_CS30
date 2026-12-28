@@ -139,6 +139,17 @@ export async function confirmIdentity(req: Request, deps: Deps) {
   return input instanceof Response ? input : confirmCheck(input.db, input.body, deps);
 }
 
+// Every clinic on NIVARA, with its doctors' names to tell apart clinics that share a name.
+// No phone numbers or owner details.
+export async function clinics(req: Request, deps: Deps) {
+  const input = await open(req, deps);
+  if (input instanceof Response) return input;
+  const { data, error } = await input.db.from("clinics").select("id,name,city,timezone,doctors(name)")
+    .eq("doctors.active", true).order("name").order("created_at");
+  return error ? failure(error)
+    : reply(200, { clinics: data.map((c) => ({ ...c, doctors: c.doctors.map((d) => d.name) })) });
+}
+
 // What Nixi needs before it can offer a time: ids and names only.
 export async function directory(req: Request, deps: Deps) {
   const input = await open(req, deps);
