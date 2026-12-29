@@ -67,12 +67,15 @@ must(await owner.client.rpc("add_clinic_member", { p_clinic_id: clinic, p_user_i
 must(await owner.client.rpc("add_clinic_member", { p_clinic_id: clinic, p_user_id: doc.id, p_role: "doctor" }));
 const doctor = must(await owner.client.from("doctors")
   .insert({ clinic_id: clinic, user_id: doc.id, name: "D" }).select("id").single()).id;
+const service = must(await owner.client.from("services")
+  .insert({ clinic_id: clinic, name: "General Consultation", duration_minutes: 60 })
+  .select("id").single()).id;
 must(await owner.client.from("doctor_availability").insert(
   [0, 1, 2, 3, 4, 5, 6].map(weekday => ({ clinic_id: clinic, doctor_id: doctor, weekday, starts_at: "09:00", ends_at: "17:00" }))));
 
 const day = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
 const body = { clinicId: clinic, type: "new", patientName: "Asha", patientPhone: "9876543210",
-  doctorId: doctor, proposedStart: `${day}T10:00:00+05:30` };
+  doctorId: doctor, serviceId: service, proposedStart: `${day}T10:00:00+05:30` };
 const post = async (token, payload = body) => {
   const r = await fetch(`${APP_URL}/api/appointment-requests`, { method: "POST", body: JSON.stringify(payload),
     headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) } });
@@ -202,7 +205,14 @@ r = await staff("", rec.token, { ...body, patientName: "Ravi", patientPhone: "+9
 check("staff create accepts a formatted number", r.status === 201, JSON.stringify(r));
 const staffReq = r.requestId;
 r = await staff(`?clinicId=${clinic}`, rec.token, null, "GET");
-check("receptionist lists pending requests", r.status === 200 && r.requests.some(x => x.id === staffReq), JSON.stringify(r));
+const listedRequest = r.requests?.find(x => x.id === staffReq);
+check(
+  "receptionist lists pending requests with doctor and service names",
+  r.status === 200 &&
+    listedRequest?.doctor_name === "D" &&
+    listedRequest?.service_name === "General Consultation",
+  JSON.stringify(r)
+);
 r = await staff(`?clinicId=${clinic}`, out.token, null, "GET");
 check("outsider sees none", r.status === 200 && r.requests.length === 0, JSON.stringify(r));
 r = await staff(`?clinicId=${clinic}`, null, null, "GET"); check("list needs a login", r.status === 401, r.status);
@@ -214,4 +224,110 @@ r = await staff("/review", SERVICE_ROLE_KEY, { requestId: staffReq, decision: "a
 check("server key cannot review", r.status === 403, JSON.stringify(r));
 r = await staff("/review", doc.token, { requestId: staffReq, decision: "accepted" });
 check("doctor approves through the route", r.status === 200 && !!r.appointmentId, JSON.stringify(r));
+// ---- Clinic invitations and member role changes ----
+const clinicApi = async (path, token, payload, method = "POST") => {
+  const res = await fetch(`${APP_URL}/api/${path}`, {
+    method,
+    ...(payload && { body: JSON.stringify(payload) }),
+    headers: {
+      "Content-Type": "application/json",
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+  });
+  return { ...(await res.json()), status: res.status };
+};
+
+const invitee = await user("invitee");
+
+r = await clinicApi("clinic-invitations", owner.token, {
+  clinicId: clinic,
+  email: invitee.id ? (await admin.auth.admin.getUserById(invitee.id)).data.user.email : "",
+  role: "doctor",
+});
+check(
+  "owner creates a clinic invitation",
+  r.status === 201 && /^[a-f0-9]{64}$/i.test(r.code ?? ""),
+  JSON.stringify(r)
+);
+const invitationCode = r.code;
+const invitationId = r.invitationId;
+
+r = await clinicApi("clinic-invitations", rec.token, {
+  clinicId: clinic,
+  email: "unauthorized@test.example",
+  role: "doctor",
+});
+check("receptionist cannot create invitations", r.status === 403, JSON.stringify(r));
+
+r = await clinicApi(
+  `clinic-invitations?clinicId=${clinic}`,
+  owner.token,
+  null,
+  "GET"
+);
+check(
+  "owner lists clinic invitations",
+  r.status === 200 && r.invitations?.some(x => x.id === invitationId),
+  JSON.stringify(r)
+);
+
+r = await clinicApi("clinic-invitations/accept", invitee.token, {
+  code: invitationCode,
+});
+check("invited account accepts its invitation", r.status === 200 && r.accepted, JSON.stringify(r));
+
+r = await clinicApi("clinic-invitations/accept", invitee.token, {
+  code: invitationCode,
+});
+check("invitation cannot be accepted twice", r.status === 422, JSON.stringify(r));
+
+const inviteeMembership = must(await invitee.client
+  .from("memberships")
+  .select("role")
+  .eq("clinic_id", clinic)
+  .single());
+check("accepted invitation creates the correct membership", inviteeMembership.role === "doctor");
+
+r = await clinicApi("clinic-members/role", owner.token, {
+  clinicId: clinic,
+  userId: invitee.id,
+  role: "receptionist",
+}, "PATCH");
+check("owner changes a clinic member role", r.status === 200, JSON.stringify(r));
+
+const changedMembership = must(await owner.client
+  .from("memberships")
+  .select("role")
+  .eq("clinic_id", clinic)
+  .eq("user_id", invitee.id)
+  .single());
+check("role change is saved", changedMembership.role === "receptionist");
+
+r = await clinicApi("clinic-members/role", rec.token, {
+  clinicId: clinic,
+  userId: doc.id,
+  role: "receptionist",
+}, "PATCH");
+check("receptionist cannot change member roles", r.status === 403, JSON.stringify(r));
+
+const invitee2 = await user("invitee2");
+const invitee2Email = (await admin.auth.admin.getUserById(invitee2.id)).data.user.email;
+
+r = await clinicApi("clinic-invitations", owner.token, {
+  clinicId: clinic,
+  email: invitee2Email,
+  role: "doctor",
+});
+const revokeCode = r.code;
+const revokeId = r.invitationId;
+
+r = await clinicApi("clinic-invitations", owner.token, {
+  invitationId: revokeId,
+}, "DELETE");
+check("owner revokes a pending invitation", r.status === 200 && r.revoked, JSON.stringify(r));
+
+r = await clinicApi("clinic-invitations/accept", invitee2.token, {
+  code: revokeCode,
+});
+check("revoked invitation cannot be accepted", r.status === 422, JSON.stringify(r));
 process.exit(failed ? 1 : 0);

@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
 import { sections } from "@/lib.fields";
@@ -33,25 +34,32 @@ export async function POST(req: Request) {
     return respond({ error: "Registration is not set up yet." }, 503);
   }
 
-  const ip =
+  const header =
     process.env.VERCEL === "1" || process.env.VERCEL_ENV
-      ? req.headers
-          .get("x-vercel-forwarded-for")
-          ?.split(",")[0]
-          ?.trim()
-      : process.env.NODE_ENV !== "production"
-        ? "local-development"
+      ? "x-vercel-forwarded-for"
+      : process.env.RENDER === "true"
+        ? "x-forwarded-for"
         : "";
+  const forwarded =
+    process.env.NODE_ENV !== "production"
+      ? "local-development"
+      : header
+        ? req.headers.get(header)?.split(",")[0]?.trim()
+        : "";
+  const ip =
+    forwarded && (forwarded === "local-development" || isIP(forwarded))
+      ? forwarded
+      : "";
 
   if (!ip) {
     return respond({ error: "Could not verify request origin." }, 503);
   }
 
-  const ipHash = createHmac("sha256", rateSecret)
-    .update(ip)
-    .digest("hex");
+  const ipHash = createHmac("sha256", rateSecret).update(ip).digest("hex");
 
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const db = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   const { data: allowed, error: limitError } = await db.rpc(
     "consume_registration_rate_limit",
