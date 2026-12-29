@@ -1,4 +1,4 @@
-
+import { isIP } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
 import { sections } from "@/lib.fields";
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     );
   }
 
-const ip =
+const forwardedIp =
   process.env.VERCEL === "1"
     ? req.headers
         .get("x-vercel-forwarded-for")
@@ -35,7 +35,9 @@ const ip =
         ?.trim()
     : process.env.NODE_ENV !== "production"
       ? "local-development"
-      : "";
+      : req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+
+const ip = forwardedIp && isIP(forwardedIp) ? forwardedIp : "";
 
 if (!ip) {
   return Response.json(
