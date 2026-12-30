@@ -52,6 +52,8 @@ supabase db push
 ```
 
 The latest security migration is `supabase/migrations/20261229000000_api_rate_limits.sql`.
+The admin assistant needs `supabase/migrations/20261230000000_admin_assistant.sql` (read-only
+reporting functions and indexes for `/api/admin/nixi`).
 
 ### Production environment separation on Vercel
 
@@ -121,7 +123,11 @@ requested again. No stored plaintext code exists.
   - `/api/nixi/tts`: 20 requests per minute per IP; fails closed in production.
   - `/api/nixi/chat` (public): 20 per minute per IP and 1,000 per day for the site; fails closed.
   - `/api/nixi/chat/request` (public): 20 per hour per IP, 5 per hour per email address and 100
-    per hour for the site; fails closed. It can only create a pending request.
+    per hour for the site; fails closed.
+  - `/api/admin/nixi` (owner/admin only): 30 per minute per signed-in user; fails closed. Reports
+    run as the signed-in user with the anon key, so RLS and the `admin_*` database functions
+    check owner/admin access again. The AI gets fixed read-only tools and never receives SQL
+    access or the clinic id. It can only create a pending request.
   - `/api/nixi/requests`, `/api/nixi/requests/verified`: 120 per minute per API key.
   - `/api/nixi/identity/start`: 60 per minute; `/api/nixi/identity/confirm`: 120 per minute.
   - `/api/nixi/directory`, `/api/nixi/slots`: 600 per minute.

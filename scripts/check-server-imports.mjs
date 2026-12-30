@@ -10,6 +10,7 @@ const SERVER_MODULES = [
   "lib.staff-api",
   "lib/notifications/",
   "lib/nixi-chat",
+  "lib/nixi-admin",
   "lib/env.server",
   "lib/rate-limit",
   "lib/http-server",

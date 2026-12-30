@@ -58,3 +58,14 @@ Emails are queued in `notification_outbox` and sent after each booking request. 
 the next booking action, or by `GET /api/notifications/retry` with `Authorization: Bearer <CRON_SECRET>`.
 Schedule that call every few minutes in production. After five attempts a row is marked `failed`; to retry it,
 set `status='pending'`, `attempts=0` in the SQL editor. A crash between sending and recording can repeat one email.
+
+## Admin assistant (`POST /api/admin/nixi`)
+
+Nixi's admin-side chat reports on clinic operations for owners and admins. The browser sends
+`Authorization: Bearer <Supabase access token>`, `clinicId` and the admin/Nixi message list to
+`POST /api/admin/nixi`. Apply `20261230000000_admin_assistant.sql` BEFORE deploying.
+The route runs as the signed-in user with the anon key. `admin_clinic_context` and
+`admin_assistant_report` check for the owner or admin role, and the AI calls only fixed
+read-only tools (no SQL, no clinic id in tool arguments). `GROQ_API_KEY` is required.
+Metrics the database does not store (chat transcripts, languages, response times, feedback,
+human handoffs) are always reported as "not recorded".

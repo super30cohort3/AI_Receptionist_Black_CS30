@@ -1,5 +1,6 @@
 "use client";
 import { type ReactNode, useEffect, useState } from "react";
+import AdminNixi from "@/components/AdminNixi";
 import JoinRequests from "@/components/JoinRequests";
 import SlotPicker from "@/components/SlotPicker";
 import { type Clinic, myClinics, signOut, supabase } from "@/lib.supabase-browser";
@@ -72,6 +73,7 @@ export default function StaffPage({ children }: { children: (clinic: Clinic) => 
           </section>
         ) : children(clinic)}
       </div>
+      {manager && <AdminNixi clinic={clinic} />}
     </main>
   );
 }
