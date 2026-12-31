@@ -59,6 +59,7 @@ export default function StaffPage({ children }: { children: (clinic: Clinic) => 
           <a href="/bookings" className="text-deep">Bookings</a>
           <a href="/virtual" className="text-deep">Requests</a>
           <a href="/slots" className="text-deep">Slots</a>
+          {!isDoctor && <a href="/calls" className="text-deep">Calls</a>}
           {manager && <a href="/conversations" className="text-deep">Conversations</a>}
           {manager && <a href="/team" className="text-deep">Team</a>}
           <button className="text-deep underline" onClick={signOut}>Sign out</button>
