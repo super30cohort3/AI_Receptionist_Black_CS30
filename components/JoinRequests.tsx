@@ -44,7 +44,7 @@ export default function JoinRequests({ clinic }: { clinic: Clinic }) {
             <p className="mt-1">Confirm only if you know this person. They can&apos;t see anything until you do.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button className="btn !bg-deep" disabled={busyId !== ""} onClick={() => review(j.id, "confirmed")}>{busyId === j.id ? "Saving…" : "Confirm"}</button>
+            <button className="btn" disabled={busyId !== ""} onClick={() => review(j.id, "confirmed")}>{busyId === j.id ? "Saving…" : "Confirm"}</button>
             <button className="rounded-full border-2 border-rose px-6 py-3 font-bold text-deep" disabled={busyId !== ""} onClick={() => review(j.id, "declined")}>Decline</button>
           </div>
         </div>

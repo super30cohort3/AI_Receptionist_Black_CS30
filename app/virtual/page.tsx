@@ -122,7 +122,7 @@ function Requests({ clinic }: { clinic: Clinic }) {
 
           {canReview ? (
             <div className="mt-auto grid grid-cols-2 gap-3">
-              <button className="btn !bg-deep" disabled={busyId !== ""} onClick={() => review(r.id, "accepted")}>{busyId === r.id ? "Saving…" : "Accept"}</button>
+              <button className="btn" disabled={busyId !== ""} onClick={() => review(r.id, "accepted")}>{busyId === r.id ? "Saving…" : "Accept"}</button>
               <button className="rounded-full border-2 border-rose px-6 py-3 font-bold text-deep" disabled={busyId !== ""} onClick={() => review(r.id, "rejected")}>Reject</button>
             </div>
           ) : (
@@ -143,7 +143,7 @@ function Requests({ clinic }: { clinic: Clinic }) {
                 <p className="text-xl font-bold">{r.patient_name}</p>
                 <p>{typeNames[r.request_type]}</p>
               </div>
-              <p className={`rounded-full border-2 border-deep px-4 py-1 font-bold ${r.status === "accepted" ? "bg-deep text-white" : "text-deep"}`}>{r.status}</p>
+              <p className={`rounded-full border-2 border-deep px-4 py-1 font-bold ${r.status === "accepted" ? "bg-lime text-ink" : "text-deep"}`}>{r.status}</p>
             </div>
           ))}
         </div>

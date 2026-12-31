@@ -75,10 +75,10 @@ export default function Login() {
     await route();
   });
 
-  const button = (text: string) => <button className="btn !bg-deep" disabled={busy}>{busy ? "Please wait…" : text}</button>;
+  const button = (text: string) => <button className="btn" disabled={busy}>{busy ? "Please wait…" : text}</button>;
   const tab = (name: Mode, text: string): ReactNode => (
     <button type="button" aria-pressed={mode === name} onClick={() => { setMode(name); setMessage(""); }}
-      className={`rounded-full px-4 py-2 font-bold ${mode === name ? "bg-deep text-white" : "text-deep"}`}>{text}</button>
+      className={`rounded-full px-4 py-2 font-bold ${mode === name ? "bg-lime text-ink" : "text-deep"}`}>{text}</button>
   );
 
   return (

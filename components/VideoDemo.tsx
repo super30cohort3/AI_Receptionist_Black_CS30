@@ -28,6 +28,6 @@ export default function VideoDemo() {
     </div>
     <div className="flex flex-wrap justify-center gap-2">{chapters.map((c, i) =>
       <button key={c} disabled={!ready} onClick={() => go(i * LENGTH)} aria-current={ready && i === current}
-        className={`rounded-full px-3 py-1 text-sm transition ${ready && i === current ? "bg-deep text-white" : "bg-white"}`}>{c}</button>)}</div>
+        className={`rounded-full px-3 py-1 text-sm transition ${ready && i === current ? "bg-lime text-ink" : "bg-white"}`}>{c}</button>)}</div>
   </div>;
 }

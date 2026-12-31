@@ -55,7 +55,7 @@ export default function Nixi() {
   function say(line: string, mood: Emotion) {
     setText(""); setMood(mood);
     setMessages(m => [...m, { role: "nixi", text: line }]);
-    void speakNixi(line, /[\u0900-\u097F]/.test(line) ? "hi-IN" : "en-IN", setSpeaking);
+    void speakNixi(line, /[\u0900-\u097F]/.test(line) ? "hi-IN" : "en-IN", setSpeaking, issue => setText(issue));
   }
   async function answer(q: string) {
     if (busy) return;
@@ -113,7 +113,7 @@ export default function Nixi() {
       <Nixi3D state={speaking ? "speaking" : moods[emotion].state} action={action} talking={speaking} interactive indicator />
     </div>
     <div ref={logRef} role="log" aria-label="Chat with Nixi" tabIndex={0} className="mt-4 flex max-h-72 flex-col gap-2 overflow-y-auto p-1 text-left">
-      {messages.map((m, i) => <p key={i} className={`max-w-[85%] whitespace-pre-line break-words rounded-2xl px-4 py-2 font-semibold shadow-sm ${m.role === "nixi" ? "self-start bg-white" : "self-end bg-deep text-white"}`}>
+      {messages.map((m, i) => <p key={i} className={`max-w-[85%] whitespace-pre-line break-words rounded-2xl px-4 py-2 font-semibold shadow-sm ${m.role === "nixi" ? "self-start bg-white" : "self-end bg-lime text-ink"}`}>
         <span className="sr-only">{m.role === "nixi" ? "Nixi: " : "You: "}</span>{m.text}</p>)}
       {busy && !choice && <p className="self-start rounded-2xl bg-white px-4 py-2 font-semibold shadow-sm">Nixi is thinking…</p>}
     </div>
@@ -133,6 +133,6 @@ export default function Nixi() {
     </form>
     <p className="mt-3 text-sm">Demo: please use made-up patient details. Chats are answered by an AI service (Groq), so don&apos;t share health details.</p>
     <div className="mt-4 flex flex-wrap justify-center gap-2">{(Object.keys(moods) as Emotion[]).map(m =>
-      <button key={m} onClick={() => setMood(m)} aria-pressed={m === emotion} className={`rounded-full px-3 py-1 capitalize ${m === emotion ? "bg-deep text-white" : "bg-blush"}`}>{m}</button>)}</div>
+      <button key={m} onClick={() => setMood(m)} aria-pressed={m === emotion} className={`rounded-full px-3 py-1 capitalize ${m === emotion ? "bg-lime text-ink" : "bg-blush"}`}>{m}</button>)}</div>
   </main>;
 }

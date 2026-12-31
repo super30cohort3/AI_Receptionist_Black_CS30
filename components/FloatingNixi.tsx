@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Nixi3D, { type NixiActionRequest } from "./Nixi3D";
 import { NIXI_DEMO_EVENT, type DemoLang, type NixiDemoEventDetail, pendingDemo } from "@/lib.nixi";
-import { speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
+import { primeNixiAudio, speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
 
 const LANGUAGES: DemoLang[] = ["English", "Hindi", "Hinglish"];
 const greetings: Record<DemoLang, { code: string; line: string }> = {
@@ -15,6 +15,7 @@ export default function FloatingNixi() {
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState<DemoLang>("Hinglish");
   const [talking, setTalking] = useState(false);
+  const [soundIssue, setSoundIssue] = useState("");
   const [action, setAction] = useState<NixiActionRequest>({ name: "hi", id: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -54,16 +55,20 @@ export default function FloatingNixi() {
   useEffect(() => () => stopNixiSpeech(), []);
 
   function speakGreeting() {
-    void speakNixi(g.line, g.code, setTalking);
+    primeNixiAudio();
+    setSoundIssue("");
+    void speakNixi(g.line, g.code, setTalking, setSoundIssue);
   }
 
   function chooseLang(next: DemoLang) {
     stopSpeech();
+    setSoundIssue("");
     setLang(next);
     setAction(a => ({ name: "hi", id: a.id + 1 }));
   }
 
   function startDemo() {
+    primeNixiAudio();
     stopSpeech();
     setOpen(false);
     pendingDemo.lang = lang;
@@ -154,7 +159,7 @@ export default function FloatingNixi() {
                       aria-pressed={l === lang}
                       onClick={() => chooseLang(l)}
                       className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
-                        l === lang ? "bg-deep text-white" : "bg-blush text-deep"
+                        l === lang ? "bg-lime text-ink" : "bg-blush text-deep"
                       }`}
                     >
                       {l}
@@ -173,7 +178,7 @@ export default function FloatingNixi() {
                     onClick={speakGreeting}
                     className="rounded-full bg-blush px-3 py-2 text-xs font-bold text-deep transition hover:bg-dusty/60"
                   >
-                    {talking ? "Speaking…" : "🔊 Hear greeting"}
+                    {talking ? "Speaking…" : "🔊 Hear Nixi"}
                   </button>
                   <a
                     href="/nixi"
@@ -183,6 +188,12 @@ export default function FloatingNixi() {
                   </a>
                 </div>
               </div>
+
+              {soundIssue && (
+                <p role="alert" className="mt-3 rounded-2xl border border-deep/30 bg-blush p-3 text-xs font-semibold text-ink">
+                  {soundIssue}
+                </p>
+              )}
 
               <p className="mt-3 text-[11px] leading-snug text-ink/70">
                 This is a simulated demo. It does not make a real phone call or send WhatsApp messages.

@@ -221,20 +221,20 @@ export default function AdminNixi({ clinic }: { clinic: Clinic }) {
       className="nixi-pop fixed bottom-4 left-4 z-30 flex max-h-[min(88svh,46rem)] w-[min(94vw,27rem)] flex-col overflow-hidden rounded-3xl border border-blush bg-cream shadow-2xl sm:bottom-6 sm:left-6"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <header className="flex items-center gap-3 bg-deep px-4 py-3 text-white">
+      <header className="flex items-center gap-3 bg-lime px-4 py-3 text-ink">
         <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-full bg-blush">
           <img src="/nixi.jpg" alt="" className="h-full w-full object-cover object-top" />
-          <span aria-hidden="true" className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-deep bg-green-400" />
+          <span aria-hidden="true" className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-lime bg-green-600" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold leading-tight">Ask Nixi</h2>
-          <p className="truncate text-[11px] font-semibold text-white/80">Your AI Operations Assistant · Online</p>
+          <p className="truncate text-[11px] font-semibold text-ink/75">Your AI Operations Assistant · Online</p>
         </div>
         <button
           type="button"
           onClick={clearChat}
           disabled={busy}
-          className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold transition hover:bg-white/25 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="rounded-full bg-ink/10 px-2.5 py-1 text-[11px] font-bold transition hover:bg-ink/20 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Clear conversation
         </button>
@@ -242,7 +242,7 @@ export default function AdminNixi({ clinic }: { clinic: Clinic }) {
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Minimise Ask Nixi"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-lg font-bold leading-none transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink/10 text-lg font-bold leading-none transition hover:bg-ink/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           ×
         </button>
@@ -260,7 +260,7 @@ export default function AdminNixi({ clinic }: { clinic: Clinic }) {
           <div
             key={i}
             className={`max-w-[92%] break-words rounded-2xl px-3.5 py-2.5 shadow-sm ${
-              m.role === "nixi" ? "self-start bg-white text-ink" : "self-end bg-deep text-white"
+              m.role === "nixi" ? "self-start bg-white text-ink" : "self-end bg-lime text-ink"
             }`}
           >
             <span className="sr-only">{m.role === "nixi" ? "Nixi: " : "You: "}</span>

@@ -25,7 +25,7 @@ export default function HeroNixi() {
         onClick={() => { setI(n); setActionId(id => id + 1); }}
         aria-pressed={n === i}
         className={`rounded-full border px-3 py-2 text-xs font-bold transition-colors ${
-          n === i ? "border-deep bg-deep text-white" : "border-dusty/70 bg-white text-deep"
+          n === i ? "border-deep bg-lime text-ink" : "border-dusty/70 bg-white text-deep"
         }`}
       >
         {x.label}
