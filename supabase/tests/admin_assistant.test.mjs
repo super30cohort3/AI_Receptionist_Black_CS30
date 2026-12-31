@@ -144,14 +144,58 @@ test("booking stats use the verified clinic and today's real boundaries, never a
   assert.match(out.definitions.requests_created, /pending_changes/);
 });
 
-test("chat conversation metrics are reported as not recorded, not guessed", async () => {
-  const out = await tool("get_conversation_stats", { period: "this_month" });
+test("chat conversation counts come from saved transcripts; limits are reported, not guessed", async () => {
+  const { db } = setupDb((name) => name === "admin_list_conversations"
+    ? { data: { total: 7, conversations: [] }, error: null }
+    : { data: REPORT, error: null });
+  const out = await tool("get_conversation_stats", { period: "this_month" }, db);
+  assert.equal(out.data.saved_web_conversations_by_last_activity, 7);
   assert.equal(out.data.available_contact_counts.calls, 5);
   assert.ok(out.data.available_contact_counts.customers_who_sent_requests === 6);
   assert.ok(!("conversations" in out.data.available_contact_counts));
-  assert.match(out.data.note, /not conversation counts/i);
-  assert.ok(out.not_recorded.some((l) => /no message log exists/i.test(l)));
+  assert.match(out.data.note, /Contact counts are different/i);
+  assert.ok(out.not_recorded.some((l) => /Transcripts from before/i.test(l)));
+  assert.ok(out.not_recorded.some((l) => /Unanswered customer questions/i.test(l)));
   assert.ok(out.not_recorded.some((l) => /Language split/i.test(l)));
+  // Without the conversation table the count is null, never a made-up number.
+  const missing = await tool("get_conversation_stats", { period: "this_month" });
+  assert.equal(missing.data.saved_web_conversations_by_last_activity, null);
+});
+
+test("find_conversations returns masked summaries and links for the verified clinic only", async () => {
+  const rows = [{
+    id: "11111111-1111-4111-8111-111111111111", customer_name: "Asha", customer_phone: "9876543210",
+    customer_email: "asha@example.com", status: "completed", language: "roman", started_at: "2026-12-29T05:00:00Z",
+    last_message_at: "2026-12-29T05:10:00Z", message_count: 6,
+    last_message: "Call me on 9876543210 or asha@example.com", has_appointment: true, appointment_status: "confirmed",
+  }, {
+    id: "22222222-2222-4222-8222-222222222222", customer_name: "Ravi", customer_phone: null,
+    customer_email: null, status: "inactive", language: "hindi", started_at: "2026-12-20T05:00:00Z",
+    last_message_at: "2026-12-20T05:05:00Z", message_count: 2,
+    last_message: "Kal ka slot?", has_appointment: false, appointment_status: null,
+  }];
+  const { db, calls } = setupDb((name) => name === "admin_find_conversations"
+    ? { data: rows, error: null }
+    : { data: REPORT, error: null });
+  const out = await tool("find_conversations", { search: "Asha", has_appointment: true, clinicId: "other" }, db);
+  assert.equal(calls[0].name, "admin_find_conversations");
+  assert.equal(calls[0].args.p_clinic_id, "clinic-verified");
+  assert.equal(calls[0].args.p_search, "Asha");
+  assert.equal(calls[0].args.p_has_appointment, true);
+  // With no period named it looks at the last 30 days, not only today.
+  assert.equal(calls[0].args.p_from, "2026-11-30T18:30:00.000Z");
+  const first = out.data.conversations[0];
+  assert.equal(first.link, "/conversations?c=11111111-1111-4111-8111-111111111111");
+  assert.ok(!JSON.stringify(out.data).includes("9876543210"));
+  assert.ok(!JSON.stringify(out.data).includes("asha@example.com"));
+  assert.equal(out.data.conversations.length, 2);
+  assert.equal(out.data.conversations[1].link, "/conversations?c=22222222-2222-4222-8222-222222222222");
+  // A bad id is refused before the database, and a database error is not guessed around.
+  const bad = await tool("find_conversations", { conversation_id: "not-an-id" }, db);
+  assert.ok(bad.error);
+  assert.equal(calls.length, 1);
+  const down = await tool("find_conversations", {}, setupDb(() => ({ data: null, error: { code: "XX000" } })).db);
+  assert.match(down.error, /Do not guess/i);
 });
 
 test("response time, feedback, unresolved and service tools state limits and use real rows", async () => {
@@ -254,15 +298,15 @@ function setupChat(...answers) {
   return { db, calls, sent, ask };
 }
 
-test("the admin assistant has the 12 controlled tools and a management identity", async () => {
+test("the admin assistant has the 13 controlled tools and a management identity", async () => {
   const s = setupChat(say("Hello"));
   await s.ask();
   const names = s.sent[0].body.tools.map((t) => t.function.name).sort();
   assert.deepEqual(names, [
-    "compare_performance_periods", "get_booking_stats", "get_cancellation_stats", "get_conversation_stats",
-    "get_customer_feedback_summary", "get_customer_interaction_stats", "get_daily_performance_report",
-    "get_monthly_performance_report", "get_response_time_stats", "get_service_performance",
-    "get_unresolved_queries", "get_weekly_performance_report",
+    "compare_performance_periods", "find_conversations", "get_booking_stats", "get_cancellation_stats",
+    "get_conversation_stats", "get_customer_feedback_summary", "get_customer_interaction_stats",
+    "get_daily_performance_report", "get_monthly_performance_report", "get_response_time_stats",
+    "get_service_performance", "get_unresolved_queries", "get_weekly_performance_report",
   ]);
   const system = s.sent[0].body.messages[0];
   assert.equal(system.role, "system");

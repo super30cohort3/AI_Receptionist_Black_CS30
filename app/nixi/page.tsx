@@ -35,6 +35,7 @@ export default function Nixi() {
   const [speaking, setSpeaking] = useState(false);
   const [text, setText] = useState("Click Nixi, type, or press Talk.");
   const [messages, setMessages] = useState<Message[]>([{ role: "nixi", text: hello }]);
+  const [conversationId, setConversationId] = useState<string>();
   const [choice, setChoice] = useState<Choice>();
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
@@ -63,9 +64,12 @@ export default function Nixi() {
     const next: Message[] = [...messages, { role: "patient", text: q }];
     setMessages(next); setChoice(undefined); setText(""); setBusy(true); setMood("thinking");
     try {
+      const messageId = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : undefined;
       const res = await fetch("/api/nixi/chat", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next.slice(-20) }) });
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next.slice(-20), conversationId, messageId }) });
       const data = await res.json();
+      if (typeof data.conversationId === "string") setConversationId(data.conversationId);
       if (!res.ok) { setText(data.error ?? "Something went wrong. Please try again."); setMood("confused"); return; }
       setFormError(""); setChoice(data.choice);
       say(data.reply, "happy");
@@ -81,7 +85,7 @@ export default function Nixi() {
     setBusy(true); setFormError("");
     try {
       const res = await fetch("/api/nixi/chat/request", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clinicId, doctorId, serviceId, proposedStart: start, ...contact }) });
+        body: JSON.stringify({ clinicId, doctorId, serviceId, proposedStart: start, conversationId, ...contact }) });
       const data = await res.json();
       if (!res.ok) return setFormError(data.error ?? "Could not send the request. Please try again.");
       setChoice(undefined);
