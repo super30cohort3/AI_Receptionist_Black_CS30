@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Nixi3D, { type NixiState } from "./Nixi3D";
 import { NIXI_DEMO_EVENT, type DemoLang, type NixiDemoEventDetail, pendingDemo } from "@/lib.nixi";
-import { speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
+import { primeNixiAudio, speakNixi, stopNixiSpeech } from "@/lib/nixi-speech";
 
 const script: Record<DemoLang, { code: string; ask: string; want: string; offer: string; done: string }> = {
   English: { code: "en-IN", ask: "Hello, this is Nixi. How can I help you?", want: "I want an appointment tomorrow.", offer: "Sure. Which time suits you?", done: "Your appointment is booked for tomorrow at " },
@@ -16,9 +16,15 @@ export default function Demo() {
   const [slot, setSlot] = useState("");
   const [talking, setTalking] = useState(false);
   const [run, setRun] = useState(0);
+  const [soundIssue, setSoundIssue] = useState("");
   const s = script[lang];
   function say(line: string) {
-    void speakNixi(line, s.code, setTalking);
+    void speakNixi(line, s.code, setTalking, setSoundIssue);
+  }
+  function begin() {
+    primeNixiAudio();
+    setSoundIssue("");
+    setStep(1);
   }
   useEffect(() => {
     if (step !== 1 && step !== 2) return;
@@ -32,6 +38,7 @@ export default function Demo() {
       stopNixiSpeech();
       setTalking(false);
       setSlot("");
+      setSoundIssue("");
       setLang(detail.lang);
       setRun(n => n + 1);
       setStep(1);
@@ -62,12 +69,13 @@ export default function Demo() {
       <p className="text-xs font-bold text-deep">SIMULATED DEMO: no real call or WhatsApp message is made.</p>
       <label className="block text-sm font-semibold">Language
         <select className="field" value={lang} disabled={step > 0 && step < 4} onChange={e => { setLang(e.target.value as DemoLang); setStep(0); }}>{Object.keys(script).map(l => <option key={l}>{l}</option>)}</select></label>
-      {(step === 0 || step === 4) && <button className="btn" onClick={() => setStep(1)}>{step ? "Replay demo" : "Try Nixi Demo"}</button>}
+      {(step === 0 || step === 4) && <button className="btn" onClick={begin}>{step ? "Replay demo" : "Try Nixi Demo"}</button>}
+      {soundIssue && <p role="alert" className="rounded-2xl border border-deep/30 bg-blush p-3 text-sm font-semibold text-ink">🔇 {soundIssue}</p>}
       {step === 1 && <p className="animate-pulse font-bold">📞 Incoming call…</p>}
       {talking && <div aria-hidden className="flex h-8 items-center gap-1">{Array.from({ length: 14 }, (_, i) => <span key={i} className="w-1.5 animate-pulse rounded bg-rose" style={{ height: 8 + (i * 7) % 24, animationDelay: `${i * 80}ms` }} />)}</div>}
       {step >= 2 && <p className="rounded-2xl bg-white p-3">Nixi: {s.ask}</p>}
       {step >= 3 && <><p className="ml-8 rounded-2xl bg-blush p-3">Caller: {s.want}</p><p className="rounded-2xl bg-white p-3">Nixi: {s.offer}</p></>}
-      {step === 3 && <div className="flex flex-wrap gap-2">{["11:00 AM", "2:30 PM", "5:00 PM"].map(x => <button key={x} className="btn !px-3" onClick={() => { setSlot(x); setStep(4); say(s.done + x); }}>{x}</button>)}</div>}
+      {step === 3 && <div className="flex flex-wrap gap-2">{["11:00 AM", "2:30 PM", "5:00 PM"].map(x => <button key={x} className="btn !px-3" onClick={() => { primeNixiAudio(); setSlot(x); setStep(4); say(s.done + x); }}>{x}</button>)}</div>}
       {step === 4 && <div className="rounded-2xl border-2 border-dusty bg-white p-3"><b>WhatsApp preview</b><p>✅ {s.done}{slot}</p></div>}
     </div>
   </div>;

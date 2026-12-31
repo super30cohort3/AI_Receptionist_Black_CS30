@@ -10,7 +10,7 @@ type Row = { doctor_id: string; doctor_name: string; slot_start: string | null; 
 const looks: Record<State, [string, string]> = {
   free: ["Free", "bg-emerald-100 text-emerald-900"],
   waiting: ["Waiting for approval", "bg-amber-100 text-amber-900"],
-  booked: ["Booked", "bg-deep text-white"],
+  booked: ["Booked", "bg-lime text-ink"],
   past: ["Time passed", "bg-stone-100 text-stone-600"],
 };
 const move = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);

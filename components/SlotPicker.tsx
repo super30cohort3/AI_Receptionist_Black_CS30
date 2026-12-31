@@ -83,7 +83,7 @@ export default function SlotPicker({ doctorId, onSaved }: { doctorId: string; on
                 const on = chosen.has(key(day, hour));
                 return <td key={day}>
                   <button type="button" aria-pressed={on} aria-label={`${name} ${clock(hour)}`} onClick={() => toggle([key(day, hour)])}
-                    className={`block h-10 w-full rounded-xl border-2 font-bold ${on ? "border-deep bg-deep text-white" : "border-blush bg-cream hover:border-rose"}`}>{on && "✓"}</button>
+                    className={`block h-10 w-full rounded-xl border-2 font-bold ${on ? "border-deep bg-lime text-ink" : "border-blush bg-cream hover:border-rose"}`}>{on && "✓"}</button>
                 </td>;
               })}
             </tr>)}
@@ -92,7 +92,7 @@ export default function SlotPicker({ doctorId, onSaved }: { doctorId: string; on
       </div>
       {alert}
       <div className="flex flex-wrap items-center gap-4">
-        <button className="btn !bg-deep" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save slots"}</button>
+        <button className="btn" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save slots"}</button>
         <p role="status">{saved ? "Saved. Patients can now ask for these slots." : `${chosen.size} slots chosen each week`}</p>
       </div>
     </div>

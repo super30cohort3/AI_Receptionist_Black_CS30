@@ -67,7 +67,7 @@ function Team({ clinic }: { clinic: Clinic }) {
             {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>}
-        <button className="btn !bg-deep" disabled={busy}>{busy ? "Please wait…" : "Create joining code"}</button>
+        <button className="btn" disabled={busy}>{busy ? "Please wait…" : "Create joining code"}</button>
         {code && <div role="status" className="rounded-3xl bg-white p-6">
           <p className="select-all text-3xl font-extrabold tracking-wider text-deep">{code}</p>
           <p className="mt-3">Send this only to that person. They open Staff login, then Join my clinic. It works once, for 7 days, and is not shown again. When they use it, you get a message here to confirm them.</p>
