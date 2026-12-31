@@ -53,7 +53,9 @@ supabase db push
 
 The latest security migration is `supabase/migrations/20261229000000_api_rate_limits.sql`.
 The admin assistant needs `supabase/migrations/20261230000000_admin_assistant.sql` (read-only
-reporting functions and indexes for `/api/admin/nixi`).
+reporting functions and indexes for `/api/admin/nixi`). Conversation monitoring needs
+`supabase/migrations/20261231000000_conversation_monitoring.sql` (chat transcript tables, RLS,
+read functions and Realtime).
 
 ### Production environment separation on Vercel
 
@@ -152,6 +154,12 @@ requested again. No stored plaintext code exists.
   form that is sent only to this site, and phone numbers or emails typed into the chat are removed
   first. Names and health details typed into the chat are not removed, so use made-up patients
   in the demo, and turn on Zero Data Retention in Groq's Data Controls.
+- Website chat transcripts are saved from `20261231000000_conversation_monitoring.sql` onward in
+  `conversations` and `conversation_messages`. They hold the customer's messages, Nixi's replies,
+  a booking-form choice and the form's name, phone and email. The admin assistant gets only
+  masked summaries and links; full transcripts stay behind owner/admin RLS on `/conversations`.
+  No AI prompt, key, token or OTP code is saved. Messages are never editable through the app.
+  Review transcript retention with clinic owners and delete old conversations when no longer needed.
 - Collect only the fields needed for booking: name, phone, optional email, clinic, doctor,
   time. Email is used only for booking notifications.
 - Retention: pending requests expire after 24 hours; rate-limit rows are deleted after 48
@@ -173,7 +181,8 @@ include real patient data or live credentials. Allow time for a fix before publi
       `CRON_SECRET`, `ELEVENLABS_API_KEY` and Gmail credentials are set on the server only.
 - [ ] `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` match the production
       Supabase project.
-- [ ] Database migrations are applied, including `20261229000000_api_rate_limits.sql`.
+- [ ] Database migrations are applied, including `20261229000000_api_rate_limits.sql`,
+      `20261230000000_admin_assistant.sql` and `20261231000000_conversation_monitoring.sql`.
 - [ ] RLS is enabled on every table (`supabase/inspect/security_checks.sql`, query 1 returns 0 rows).
 - [ ] No SECURITY DEFINER function is executable by `anon` or `public` unless intended.
 - [ ] HTTPS is enforced in production. HSTS is set by `next.config.ts`.

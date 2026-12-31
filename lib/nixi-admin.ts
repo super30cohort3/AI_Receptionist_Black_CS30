@@ -11,6 +11,7 @@ export const MAX_ADMIN_MESSAGE = 2000;
 export const MAX_ADMIN_MESSAGES = 20;
 export const DEFAULT_ADMIN_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const MAX_ROUNDS = 6;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ---------- Conversation input ----------------------------------------
 
@@ -241,11 +242,11 @@ export const DEFINITIONS: Record<string, string> = {
 };
 
 export const NOT_RECORDED_CHAT = [
-  "Chat message transcripts: total messages, conversations handled, active conversations, questions answered and unanswered questions",
-  "How many customers Nixi personally replied to (only recorded contact counts exist)",
-  "Language split (Hindi, English, Hinglish)",
+  "Unanswered customer questions (transcripts exist, but no question is marked answered or unanswered)",
+  "How many customers Nixi personally replied to (recorded contact counts are shown instead)",
+  "Language split beyond script type (stored only as hindi = Devanagari and roman = English or Hinglish)",
   "Chat response times",
-  "Conversations transferred to a human (human handoffs)",
+  "Conversations transferred to a human (human handoffs): no handoff feature exists",
   "Customer feedback, ratings, complaints and cancellation reasons",
   "Which unavailable services customers asked about",
 ];
@@ -255,13 +256,14 @@ const NOT_RECORDED_FEEDBACK = [
   "Only call summaries recorded in call_logs are available; call summaries are customer interaction notes, not a feedback survey",
 ];
 const NOT_RECORDED_RESPONSE_TIME = [
-  "Chat response times (no message timestamps are stored)",
+  "Chat response times (message timestamps exist, but no reply-time metric is stored)",
   "Average call duration is shown instead, and it measures call length, not response speed",
 ];
 const NOT_RECORDED_CONVERSATIONS = [
-  "Chat transcripts, total messages, conversations, active conversations and unanswered customer questions (no message log exists)",
-  "Language split (Hindi, English, Hinglish): no message language is stored",
-  "Recorded contact counts (calls, unique callers, customers who sent requests) are shown instead, and are NOT the same as conversations",
+  "Unanswered customer questions (no question is marked answered or unanswered)",
+  "Language split beyond script type (stored only as hindi = Devanagari and roman = English or Hinglish)",
+  "Recorded contact counts (calls, unique callers, customers who sent requests) are shown, and are NOT the same as conversations",
+  "Transcripts from before 31 December 2026 were not saved; only chats saved after transcript logging started are counted",
 ];
 
 // ---------- Data access --------------------------------------------------
@@ -308,7 +310,7 @@ const REPORT_TOOLS = new Set([
 const TOOL_NAMES = new Set([
   "get_customer_interaction_stats", "get_conversation_stats", "get_booking_stats",
   "get_cancellation_stats", "get_service_performance", "get_unresolved_queries",
-  "get_response_time_stats", "get_customer_feedback_summary",
+  "get_response_time_stats", "get_customer_feedback_summary", "find_conversations",
   ...REPORT_TOOLS, "compare_performance_periods",
 ]);
 
@@ -402,12 +404,68 @@ export async function runAdminTool(
     };
   }
 
-  const range = resolveRange(args, {
+  // Conversation search defaults to the last 30 days when no period is named,
+  // because older chats may not have been saved and today may be empty.
+  const convoArgs = name === "find_conversations" && !args.period && !args.start_date && !args.end_date
+    ? { ...args, period: "last_30_days" } : args;
+  const range = resolveRange(convoArgs, {
     timeZone: ctx.clinic.timezone, nowMs: ctx.nowMs,
     clinicCreatedAt: ctx.clinic.created_at, defaultPeriod: ctx.defaultPeriod,
   });
   if ("error" in range) return { tool: name, error: range.error };
   const period = PERIOD_INFO(range);
+
+  if (name === "find_conversations") {
+    const id = convoArgs.conversation_id;
+    if (id !== undefined && (typeof id !== "string" || !UUID_RE.test(id))) {
+      return { tool: name, error: "conversation_id must be a conversation id from an earlier result." };
+    }
+    const search = typeof convoArgs.search === "string" ? convoArgs.search.trim().slice(0, 100) : null;
+    const hasAppointment = typeof convoArgs.has_appointment === "boolean" ? convoArgs.has_appointment : null;
+    const { data, error } = await ctx.db.rpc("admin_find_conversations", {
+      p_clinic_id: ctx.clinic.id, p_search: search || null,
+      p_from: range.from, p_to: range.to,
+      p_has_appointment: hasAppointment, p_limit: 10,
+    });
+    if (error || !Array.isArray(data)) {
+      return { tool: name, error: "The clinic records could not be read right now, so I cannot search conversations. Do not guess." };
+    }
+    const rows = data as Record<string, unknown>[];
+    const picked = typeof id === "string" ? rows.filter((r) => r.id === id) : rows;
+    const conversations = picked.map((r) => ({
+      id: r.id,
+      customer_name: r.customer_name,
+      customer_phone: typeof r.customer_phone === "string" ? maskContacts(r.customer_phone) : r.customer_phone,
+      customer_email: typeof r.customer_email === "string" ? maskContacts(r.customer_email) : r.customer_email,
+      status: r.status,
+      language: r.language,
+      started_at: r.started_at,
+      last_message_at: r.last_message_at,
+      message_count: r.message_count,
+      last_message: typeof r.last_message === "string" ? maskContacts(r.last_message) : r.last_message,
+      has_appointment: r.has_appointment,
+      appointment_status: r.appointment_status,
+      link: typeof r.id === "string" && UUID_RE.test(r.id) ? `/conversations?c=${r.id}` : null,
+    }));
+    if (typeof id === "string" && conversations.length === 0) {
+      return { tool: name, error: "No conversation with that id was found for this clinic in the period. Do not guess." };
+    }
+    return {
+      tool: name, period,
+      data: {
+        conversations,
+        note: conversations.length === 0
+          ? "No saved conversations matched. Transcripts from before transcript logging started were not saved."
+          : "Summaries only. Give the admin the link to open the full transcript on the Conversations page.",
+      },
+      definitions: {
+        status: "active = message in the last 30 minutes; inactive = quiet for over 30 minutes (not the same as abandoned); completed = the linked booking request was accepted; escalated = human handoff (not built yet).",
+        language: "Script type of customer messages only: hindi = Devanagari, roman = English or Hinglish.",
+        has_appointment: "True only when an appointment was created from the linked booking request.",
+      },
+      not_recorded: NOT_RECORDED_CONVERSATIONS,
+    };
+  }
 
   const report = await fetchReport(ctx, range);
   if (!report) return { tool: name, error: "The clinic records could not be read right now. Do not guess any number." };
@@ -416,18 +474,31 @@ export async function runAdminTool(
     return { tool: name, period, data: report.interactions, definitions: FULL_DEFINITIONS, not_recorded: NOT_RECORDED_CHAT };
   }
   if (name === "get_conversation_stats") {
+    // Real saved web-chat conversations for the period, when transcript logging is applied.
+    const { data: list, error: listError } = await ctx.db.rpc("admin_list_conversations", {
+      p_clinic_id: ctx.clinic.id, p_from: range.from, p_to: range.to,
+      p_limit: 1, p_offset: 0,
+    });
+    const total = !listError && list && typeof list === "object"
+      && typeof (list as { total?: unknown }).total === "number"
+      ? (list as { total: number }).total : null;
     return {
       tool: name, period,
       data: {
+        saved_web_conversations_by_last_activity: total,
         available_contact_counts: {
           calls: report.interactions.calls,
           unique_callers: report.interactions.unique_callers,
           customers_who_sent_requests: report.interactions.customers_who_sent_requests,
           new_patients_added: report.interactions.new_patients_added,
         },
-        note: "These are recorded contact counts, not conversation counts. Do not call them conversations or messages.",
+        note: "saved_web_conversations_by_last_activity counts website chats with at least one saved message whose last activity is in the period (null if transcripts could not be read). Contact counts are different: they are recorded calls and booking requests. Use find_conversations to list chats and get links.",
       },
-      definitions: { calls: DEFINITIONS.calls, unique_callers: DEFINITIONS.unique_callers, customers_who_sent_requests: DEFINITIONS.customers_who_sent_requests },
+      definitions: {
+        saved_web_conversations_by_last_activity: "Conversations saved by transcript logging (website chat only), filtered by last activity in the period. Chats from before transcript logging were not saved.",
+        calls: DEFINITIONS.calls, unique_callers: DEFINITIONS.unique_callers,
+        customers_who_sent_requests: DEFINITIONS.customers_who_sent_requests,
+      },
       not_recorded: NOT_RECORDED_CONVERSATIONS,
     };
   }
@@ -479,7 +550,7 @@ export async function runAdminTool(
         notifications_pending_backlog: report.operations.notifications_pending_backlog,
       },
       definitions: FULL_DEFINITIONS,
-      not_recorded: ["Unanswered customer chat questions (no message log exists)", "Requests customers made that Nixi could not understand or answer (not logged)"],
+      not_recorded: ["Unanswered customer chat questions (transcripts exist, but no question is marked answered or unanswered)", "Requests customers made that Nixi could not understand or answer (not marked)"],
     };
   }
   if (name === "get_response_time_stats") {
@@ -533,7 +604,8 @@ const periodArg = {
 const periodSchema = { type: "object", properties: periodArg };
 const TOOL_SPECS = [
   { name: "get_customer_interaction_stats", description: "Recorded customer contacts for a period: calls, unique callers, calls with summaries, average call duration, customers who sent booking requests, new patients. Does NOT include chat conversations or messages (not recorded).", parameters: periodSchema },
-  { name: "get_conversation_stats", description: "Use when asked about chat conversations, messages, active conversations, languages, or unanswered questions. Returns the explicit limitation that no message log exists, plus recorded contact counts.", parameters: periodSchema },
+  { name: "get_conversation_stats", description: "Use when asked how many chat conversations or messages there were. Returns the count of saved website-chat conversations by last activity in the period, recorded contact counts, and the limits (unanswered questions and detailed language split are not recorded).", parameters: periodSchema },
+  { name: "find_conversations", description: "Find saved customer-Nixi website chat conversations for this clinic, for example chats where a customer had trouble booking or booked an appointment. Returns short summaries (contact details masked) and a link like /conversations?c=<id> for the admin to open the full transcript. Never returns full transcripts.", parameters: { type: "object", properties: { ...periodArg, search: text("Optional words to match in the customer name or chat text, or a phone/email. Leave out to list recent chats."), has_appointment: { type: "boolean", description: "Set true to find chats that created an appointment, false for chats without one." }, conversation_id: text("Optional conversation id from an earlier find_conversations result, to pick one chat") } } },
   { name: "get_booking_stats", description: "Booking statistics for a period: requests created (total, Nixi-made vs staff-made, new/reschedule/cancel), accepted, rejected, expired, pending now, appointments created and their current status, completed appointments, upcoming appointments, busiest day and most requested start slots.", parameters: periodSchema },
   { name: "get_cancellation_stats", description: "Cancellations and reschedules for a period: accepted, rejected, expired and pending cancel/reschedule requests, and the snapshot of cancelled appointments.", parameters: periodSchema },
   { name: "get_service_performance", description: "Service analysis for a period: most requested services on new requests, most booked services on accepted requests, zero-booking active services.", parameters: periodSchema },

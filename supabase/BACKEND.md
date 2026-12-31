@@ -67,5 +67,34 @@ Nixi's admin-side chat reports on clinic operations for owners and admins. The b
 The route runs as the signed-in user with the anon key. `admin_clinic_context` and
 `admin_assistant_report` check for the owner or admin role, and the AI calls only fixed
 read-only tools (no SQL, no clinic id in tool arguments). `GROQ_API_KEY` is required.
-Metrics the database does not store (chat transcripts, languages, response times, feedback,
-human handoffs) are always reported as "not recorded".
+Metrics the database does not store (unanswered questions, a full language split, response times,
+feedback, human handoffs) are always reported as "not recorded". `find_conversations` returns
+saved chat summaries and links to the Conversations page.
+
+## Conversation monitoring (`/conversations`)
+
+Owners and admins can read the real website chats between customers and Nixi on `/conversations`
+(also linked in the staff top bar). Apply `20261231000000_conversation_monitoring.sql` BEFORE
+deploying. The migration adds `conversations` and `conversation_messages`, read functions
+(`admin_list_conversations`, `admin_get_conversation`, `admin_find_conversations`) and Realtime
+for both tables.
+
+- Messages are saved in `/api/nixi/chat` at the point where the customer message arrives and after
+  Nixi's real reply succeeds. A failed AI call saves the customer message only. Nothing is saved
+  when `GROQ_API_KEY` is missing or the database is down; the customer chat works as before.
+- A retried chat request with the same `messageId` does not save the message twice, and returns
+  the saved reply.
+- `/api/nixi/chat/request` links the booking request and the form's contact details to the
+  conversation, but only when the chat showed that clinic's booking form. It adds a system event;
+  it never puts the name, phone or email inside message text.
+- Every query checks for the owner or admin role of the clinic. Conversations with no clinic yet
+  are not visible to any clinic. RLS on both tables allows select for owners and admins only;
+  writes come only from the server with the service role key. The page cannot edit or delete
+  messages.
+- Status: `active` = a message in the last 30 minutes; `inactive` = quiet for longer (not called
+  abandoned or completed); `completed` = the linked booking request was accepted (set by a
+  trigger on `pending_changes`). `escalated` is reserved for a future human handoff. Language is
+  the script type of customer messages only: `hindi` (Devanagari) or `roman` (English/Hinglish).
+  Older chats before this migration were not saved.
+- `/api/nixi/chat` accepts optional `conversationId` and `messageId` and returns `conversationId`;
+  the Nixi page sends them.

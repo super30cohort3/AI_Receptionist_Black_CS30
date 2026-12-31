@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test supabase/tests/nixi_routes.test.mjs supabase/tests/nixi_chat.test.mjs supabase/tests/admin_assistant.test.mjs supabase/tests/notifications.test.mjs supabase/tests/security.test.mjs",
+    "test": "node --test supabase/tests/nixi_routes.test.mjs supabase/tests/nixi_chat.test.mjs supabase/tests/admin_assistant.test.mjs supabase/tests/conversations.test.mjs supabase/tests/notifications.test.mjs supabase/tests/security.test.mjs",
     "check:boundary": "node scripts/check-server-imports.mjs",
     "check:secrets": "node scripts/scan-client-secrets.mjs"
   },
