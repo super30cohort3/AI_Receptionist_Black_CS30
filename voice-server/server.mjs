@@ -1,7 +1,7 @@
 
 import "dotenv/config";
 import { createServer } from "node:http";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import WebSocket, { WebSocketServer } from "ws";
 import { bridge } from "./bridge.mjs";
 import { supabase } from "./db.mjs";
@@ -29,12 +29,18 @@ if (env.NIXI_VOICE_API_KEY.length < 32) {
 }
 
 const db = supabase(env);
-const hash = value => createHash("sha256").update(value).digest();
+
+// Compares two secrets without revealing, by timing, how much of a guess was right.
+function sameSecret(supplied, expected) {
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 function authorized(req) {
   const supplied = req.headers.authorization || "";
   const expected = `Bearer ${env.NIXI_VOICE_API_KEY}`;
-  return timingSafeEqual(hash(supplied), hash(expected));
+  return sameSecret(supplied, expected);
 }
 
 function sendJson(res, status, data) {
@@ -159,10 +165,7 @@ const sockets = new WebSocketServer({
       `${env.STREAM_USER}:${env.STREAM_PASSWORD}`
     ).toString("base64")}`;
 
-    return timingSafeEqual(
-      hash(req.headers.authorization ?? ""),
-      hash(expected)
-    );
+    return sameSecret(req.headers.authorization ?? "", expected);
   }
 });
 
@@ -362,10 +365,10 @@ sockets.on("connection", phone => {
     if (providerCallId) {
       const finalStatus = aiConnected && !aiFailed ? "ended" : "failed";
 
-      queueLog(async () => {
-        await logQueue;
-        await db.finishCall(providerCallId, finalStatus, answeredAt);
-      });
+      // queueLog already runs tasks in order, so this happens after earlier updates.
+      queueLog(() =>
+        db.finishCall(providerCallId, finalStatus, answeredAt)
+      );
     }
 
     if (

@@ -332,7 +332,8 @@ export function bridge(
       responses.push({
         id: call.id,
         name: call.name,
-        response: result
+        // Gemini only accepts an object here, and lists of doctors or slots are arrays.
+        response: Array.isArray(result) ? { result } : result
       });
     }
 
@@ -436,10 +437,6 @@ export function bridge(
       const parts = content.modelTurn?.parts || [];
 
       for (const part of parts) {
-        if (part.text) {
-          console.log("NIXI:", part.text);
-        }
-
         if (part.inlineData?.data) {
           const audio = Buffer.from(
             part.inlineData.data,

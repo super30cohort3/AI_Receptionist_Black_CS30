@@ -158,3 +158,16 @@ test("sends Gemini audio in complete Exotel frames", async () => {
     5760
   );
 });
+
+test("wraps lists in an object for Gemini", async () => {
+  const s = setup();
+
+  await s.call.fromAI({
+    toolCall: {
+      functionCalls: [{ id: "call1", name: "list_doctors", args: {} }]
+    }
+  });
+
+  const [answer] = s.ai[0].toolResponse.functionResponses;
+  assert.deepEqual(answer.response, { result: [] });
+});
